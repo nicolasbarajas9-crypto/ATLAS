@@ -1,0 +1,6 @@
+
+.bm-erp-advanced{border:1px solid #d4e5e8;border-radius:9px;padding:10px 12px;margin:14px 0;background:#fff}
+.bm-erp-advanced summary{cursor:pointer;font-weight:700;font-size:13px;color:#24556a;padding:5px 0}
+.bm-erp-advanced>.bm-fields-form{margin-top:14px}
+.bm-erp-check{display:flex;align-items:center;gap:8px;font-size:12px;color:#315b64;margin:12px 0}
+.bm-erp-check input{accent-color:#0b7380;width:17px;height:17px}

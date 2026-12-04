@@ -1,0 +1,14 @@
+
+@media print {
+ #printArea .bm-corrective-document {zoom:1!important; width:100%!important; min-height:272mm; display:flex!important; flex-direction:column;}
+ #printArea .bm-corrective-document table {flex:0 0 auto;}
+ #printArea .bm-corrective-document td,#printArea .bm-corrective-document th {font-size:10.5px!important;line-height:1.22!important;padding:1.5mm 1.4mm!important;}
+ #printArea .bm-corrective-document .brand-cell img {max-height:14mm!important;max-width:48mm!important;}
+ #printArea .bm-corrective-document .info-cell {font-size:9px!important;}
+ #printArea .bm-corrective-document .safety {font-size:9px!important;padding:1.6mm!important;}
+ #printArea .bm-corrective-document .section-title {font-size:10.5px!important;padding:1.5mm!important;}
+ #printArea .bm-corrective-document .section-body {font-size:10.5px!important;vertical-align:top!important;padding:2mm!important;height:22mm;}
+ #printArea .bm-corrective-document table:has(.section-body) {flex:1 0 auto;}
+ #printArea .bm-corrective-document table:last-child tr:last-child td {height:17mm;}
+ #printArea .bm-corrective-document .sig-img {max-height:14mm!important;}
+}

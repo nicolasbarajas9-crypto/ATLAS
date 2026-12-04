@@ -1,0 +1,54 @@
+
+/* BIO-MIND: ficha preventiva compacta en una hoja A4, fotos en otra hoja. */
+@media print {
+  @page { size:A4 portrait; margin:8mm; }
+  #printArea .officialdoc {
+    --bm-doc-scale:1;
+    zoom:var(--bm-doc-scale) !important;
+    break-inside:avoid;page-break-inside:avoid;
+    break-after:page;page-break-after:always;
+    max-height:none!important;
+  }
+  #printArea .officialdoc td,#printArea .officialdoc th {
+    font-size:8px!important;
+    padding:2px 3px!important;
+    line-height:1.12!important;
+  }
+  #printArea .officialdoc .brand-cell{padding:2px 4px!important;}
+  #printArea .officialdoc .brand-cell img{max-height:35px!important;max-width:120px!important;}
+  #printArea .officialdoc .info-cell{font-size:7.6px!important;line-height:1.12!important;}
+  #printArea .officialdoc .section-title{font-size:8px!important;padding:2px!important;}
+  #printArea .officialdoc .section-body{font-size:8px!important;padding:3px 4px!important;min-height:0!important;line-height:1.15!important;}
+  #printArea .officialdoc .safety{font-size:7px!important;padding:3px!important;line-height:1.15!important;}
+  #printArea .officialdoc .sig-img{max-height:26px!important;}
+  #printArea .officialdoc .bm-preventive-checklist{margin:1.5px 0 2px!important;}
+  #printArea .officialdoc .bm-checklist-print{font-size:7.2px!important;line-height:1.08!important;}
+  #printArea .officialdoc .bm-checklist-print td,#printArea .officialdoc .bm-checklist-print th{
+    font-size:7.2px!important;padding:1px 2px!important;line-height:1.08!important;
+  }
+  #printArea .officialdoc .bm-checklist-print .bm-checklist-heading{font-size:8px!important;padding:2px!important;}
+  #printArea .photo-annex{break-before:page;page-break-before:always;}
+  #printArea .photo-sheet:first-child{break-before:auto;page-break-before:auto;}
+  #printArea .photo-sheet{break-after:page;page-break-after:always;}
+  #printArea .photo-sheet:last-child{break-after:auto;page-break-after:auto;}
+}
+
+/* MB 2026 - Correctivo A4 compacto y fotos definitivas dentro de observaciones */
+@media print {
+  #printArea .bm-corrective-document {zoom:var(--bm-doc-scale,1)!important;break-after:auto!important;page-break-after:auto!important;break-inside:auto!important;page-break-inside:auto!important;width:100%!important;}
+  #printArea .bm-corrective-document td,#printArea .bm-corrective-document th{font-size:9px!important;line-height:1.19!important;padding:3.3px 5px!important;}
+  #printArea .bm-corrective-document .section-body{font-size:9.2px!important;line-height:1.2!important;padding:4px 6px!important;white-space:pre-wrap;min-height:0!important;text-align:left!important;}
+  #printArea .bm-corrective-document .section-title{font-size:9.3px!important;padding:3px!important;}
+  #printArea .bm-corrective-document .safety{font-size:8px!important;padding:4px!important;}
+  #printArea .bm-corrective-document .brand-cell img{max-height:42px!important;max-width:145px!important;}
+  #printArea .bm-corrective-document .sig-img{max-height:39px!important;}
+  #printArea .bm-corrective-document table{break-inside:avoid!important;page-break-inside:avoid!important;}
+  #printArea .bm-corrective-document .bm-corrective-observations{break-inside:avoid!important;}
+  #printArea .bm-corrective-photo-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:3mm;max-width:158mm;margin:3mm auto 0;}
+  #printArea .bm-corrective-photo-grid figure{margin:0;text-align:center;break-inside:avoid!important;}
+  #printArea .bm-corrective-photo-grid img{height:29mm;max-width:100%;width:100%;object-fit:contain;border:1px solid #aaa;}
+  #printArea .bm-corrective-photo-grid figcaption{font-size:7.6px;color:#333;}
+  #printArea .bm-corrective-photo-grid figure:only-child{grid-column:1/-1;justify-self:center;width:48%;}
+  #printArea .bm-corrective-photo-grid figure:only-child img{height:35mm;}
+}
+@media screen {#printArea .bm-corrective-photo-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:9px}#printArea .bm-corrective-photo-grid figure{margin:0;text-align:center}#printArea .bm-corrective-photo-grid img{height:120px;max-width:100%;object-fit:contain}}

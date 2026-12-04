@@ -1,0 +1,20 @@
+
+/* BIO-MIND ERP · Ficha única por activo */
+.bm-asset-hero{display:grid;grid-template-columns:minmax(125px,180px) minmax(0,1fr) minmax(145px,205px);gap:20px;align-items:center;padding:15px 0}
+.bm-asset-photo .bm-eq-photo,.bm-asset-photo .bm-photo-empty{width:100%;min-height:140px;max-height:180px;object-fit:contain;border-radius:12px;background:#f2f7f8}
+.bm-asset-photo .bm-photo-empty{display:flex;align-items:center;justify-content:center;padding:10px;text-align:center;color:#637981;font-size:12px}
+.bm-asset-kicker{display:block;color:#00757d;letter-spacing:.06em;font-size:11px;font-weight:750;margin-bottom:7px}
+.bm-asset-hero h3{font-size:23px;margin:0 0 8px;color:#12374a}
+.bm-asset-hero p{margin:5px 0;color:#42606f;font-size:13px}
+.bm-asset-status{border:1px solid #cfe3e7;background:#f4f9fa;border-radius:12px;padding:12px;display:grid;gap:10px}
+.bm-asset-status b{color:#09786a;text-transform:capitalize}
+.bm-asset-status small{color:#577380}
+.bm-asset-tabs{display:flex;overflow-x:auto;gap:6px;white-space:nowrap;padding-bottom:9px;margin-bottom:14px}
+.bm-asset-tabs button{flex-shrink:0}
+.bm-asset-panel .bm-asset-tabbody{min-height:140px}
+.bm-asset-panel .bm-asset-tabbody h4{margin:18px 0 10px;color:#17394c}
+.bm-asset-panel .bm-table button{white-space:nowrap}
+.bm-import-history{margin-top:20px;border-top:1px solid #dce8ea;padding-top:15px}
+.bm-import-history summary{cursor:pointer;color:#006d77;font-weight:700}
+@media(max-width:850px){.bm-asset-hero{grid-template-columns:110px 1fr}.bm-asset-status{grid-column:1/-1;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}.bm-asset-hero h3{font-size:19px}}
+@media(max-width:560px){.bm-asset-hero{grid-template-columns:1fr;gap:9px}.bm-asset-photo{max-width:180px}.bm-asset-status{display:grid}}
