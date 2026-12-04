@@ -1,0 +1,14 @@
+
+.bm-rut-panel{margin:16px 0 4px;padding:14px;border:1px solid #c8e3e4;border-radius:12px;background:#f2fafb;color:#19374c}
+.bm-rut-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;margin-bottom:8px}
+.bm-rut-head span{font-size:11px;color:#617788}
+.bm-rut-file-label{font-weight:600;font-size:12px;display:block;margin-bottom:6px}
+#c_rut_archivo{width:100%;padding:8px;background:#fff;border:1px dashed #94b9be;border-radius:7px;box-sizing:border-box}
+.bm-rut-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.bm-rut-actions .btn{font-size:12px;padding:7px 11px}
+.bm-rut-actions .btn:disabled{opacity:.45;cursor:not-allowed}
+.bm-rut-status{font-size:12px;color:#546d7b;margin-top:9px;line-height:1.4}
+.bm-rut-details{margin-top:12px;border-top:1px solid #d9e8eb;padding-top:10px;font-size:12px}
+.bm-rut-details summary{cursor:pointer;font-weight:650;color:#0f7182}
+.bm-rut-details p{margin:8px 0;line-height:1.5}
+.bm-rut-suggestions{margin-top:9px}.bm-rut-suggestions .rut-field{display:flex;gap:8px;align-items:center;margin:7px 0;flex-wrap:wrap}.bm-rut-suggestions .rut-field input{min-width:185px;flex:1;max-width:100%}
+@media print{.bm-rut-panel{display:none!important}}

@@ -1,0 +1,11 @@
+
+.bm-checklist-editor{background:#fff;border:1px solid #d5e1e6;border-radius:11px;padding:16px;margin:16px 0}
+.bm-checklist-hint{font-size:12px;color:#52707c;margin:5px 0 12px}
+.bm-checklist-table{width:100%;border-collapse:collapse;font-size:12px}
+.bm-checklist-table th,.bm-checklist-table td{border:1px solid #cfdce1;padding:7px 8px;vertical-align:middle}
+.bm-checklist-table th{background:#e9f0f3;color:#17394a;text-align:left}
+.bm-checklist-table td:nth-child(2){width:118px}
+.bm-checklist-table select,.bm-checklist-table input{width:100%;min-width:0;padding:6px;font-size:12px}
+.bm-checklist-table .bm-measure{width:100%;font-size:12px}
+.bm-checklist-note{font-size:12px;color:#755722;margin:10px 0}
+@media(max-width:650px){.bm-checklist-editor{padding:10px}.bm-checklist-table{font-size:11px}.bm-checklist-table th,.bm-checklist-table td{padding:4px}.bm-checklist-table td:nth-child(2){width:105px}}

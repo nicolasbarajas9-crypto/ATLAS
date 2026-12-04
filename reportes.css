@@ -1,0 +1,16 @@
+
+#printArea .bm-corrective-document{color:#182a38;font-family:Arial,Helvetica,sans-serif;}
+#printArea .bm-corrective-document td,#printArea .bm-corrective-document th{border-color:#a0adb7!important;}
+#printArea .bm-corrective-document .lbl{background:#f1f5f7!important;color:#344c60!important;font-weight:700;}
+#printArea .bm-corrective-document th,#printArea .bm-corrective-document .section-title{background:#e7eef3!important;color:#21465e!important;font-style:normal!important;font-weight:700;letter-spacing:.025em;}
+#printArea .bm-corrective-document .brand-cell{background:white!important;}
+#printArea .bm-corrective-document .info-cell{color:#36566e!important;}
+#printArea .bm-corrective-document .safety{background:#f7f9fa!important;color:#4a5964!important;}
+#printArea .bm-corrective-document .section-body{color:#182a38!important;}
+#printArea .photo-sheet-head{color:#21465e;border-color:#9bafbd!important;}
+#printArea .photo-sheet-item{border-color:#b9c6cf!important;}
+@media print{
+ #printArea .bm-corrective-document,#printArea .photo-annex{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+ #printArea .bm-corrective-document .section-title{height:auto!important;padding:2mm 1.6mm!important;}
+ #printArea .bm-corrective-document .section-body{height:25mm;padding:2.3mm!important;}
+}

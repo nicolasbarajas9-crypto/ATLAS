@@ -1,0 +1,9 @@
+
+.bm-erp-catalog{border:1px solid #bfd8dc;border-radius:9px;padding:14px;margin:12px 0 18px;background:#f5fafb}
+.bm-erp-catalog label{display:block;color:#164959;font-size:13px}
+.bm-erp-catalog select{display:block;width:100%;margin:9px 0;border:1px solid #9dbfc5;border-radius:7px;padding:11px;font:inherit;background:white}
+.bm-erp-catalog small,.bm-erp-note{display:block;font-size:12px;line-height:1.5;color:#55727c;margin:7px 0 10px}
+.bm-schedule-table th{position:sticky;top:0;background:#eaf2f4;z-index:1}
+.bm-schedule-table td:first-child{min-width:180px}
+.bm-schedule-table select{width:72px;max-width:75px;font-size:10px;padding:6px;border:1px solid #cfdee2;border-radius:4px;background:white}
+@media(max-width:700px){.bm-erp-catalog{padding:10px}.bm-schedule-table{font-size:11px}}
