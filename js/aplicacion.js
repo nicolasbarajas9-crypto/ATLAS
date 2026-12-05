@@ -753,14 +753,14 @@
         </div><span class="tag ${r.estado==='enviado'?'sent':'saved'}">${r.estado==='enviado'?'Enviado':'Guardado'}</span></div>
         <div class="report-actions">
           <button class="mini-btn" data-view-report="${r.id}">Ver detalle</button>
-          <button class="mini-btn primary" data-send-report="${r.id}">Enviar</button>
+          <button class="mini-btn primary" data-send-report="${r.id}">Generar PDF</button>
         </div>
       </div>`).join('');
     wrap.querySelectorAll('.report-card').forEach(card=>{
       card.addEventListener('click', e=>{ if(e.target.closest('button')) return; openDetalle(card.dataset.id); });
     });
     wrap.querySelectorAll('[data-view-report]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();openDetalle(b.dataset.viewReport);}));
-    wrap.querySelectorAll('[data-send-report]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();state.currentDetailId=b.dataset.sendReport;document.getElementById('modalEnviar').classList.add('show');}));
+    wrap.querySelectorAll('[data-send-report]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();state.currentDetailId=b.dataset.sendReport;atlasShareReport();}));
     updateStats();
   }
 
@@ -1215,7 +1215,7 @@
         <button class="btn btn-secondary" id="btnEditarReporte">Editar reporte</button><button class="btn btn-danger-outline" id="btnEliminarReporte">Eliminar</button>
         <button class="btn btn-secondary" id="btnCambiarEstadoReporte">${r.estado==='enviado'?'Marcar guardado':'Marcar enviado'}</button>
         ${r.checklistMB ? '<button class="btn btn-secondary" id="btnImprimirChecklistMB">Imprimir checklist MB</button>' : ''}
-        <button class="btn btn-primary" id="btnAbrirEnviar">Compartir / PDF</button>
+        <button class="btn btn-primary" id="btnAbrirEnviar">Generar PDF</button>
       </div>
       <button class="btn btn-ghost" id="btnCerrarDetalle" style="margin-top:6px;">Cerrar</button>
     `;
@@ -1237,7 +1237,7 @@
     document.getElementById('btnImprimirChecklistMB')?.addEventListener('click',()=>bmPrintChecklistReport(r));
     document.getElementById('btnAbrirEnviar').addEventListener('click', ()=>{
       modalDetalle.classList.remove('show');
-      document.getElementById('modalEnviar').classList.add('show');
+      atlasShareReport();
     });
     document.getElementById('btnCambiarEstadoReporte').addEventListener('click',async ()=>{
       const next=r.estado==='enviado'?'guardado':'enviado';
@@ -1602,17 +1602,14 @@ ${r.observaciones||'—'}
 Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
   }
 
-  document.getElementById('btnCerrarEnviar').addEventListener('click', ()=>{
-    document.getElementById('modalEnviar').classList.remove('show');
-  });
+
 
   async function atlasShareReport(){
     const r=state.reports.find(x=>x.id===state.currentDetailId);if(!r)return;
     const client=state.clients.find(c=>c.id===r.clienteId),name=atlasReportName(r,client);
-    document.getElementById('modalEnviar').classList.remove('show');
-    document.getElementById('atlasPdfDialog')?.remove();
+    if(document.getElementById('atlasPdfDialog'))return;
     const overlay=document.createElement('div');overlay.id='atlasPdfDialog';overlay.style.cssText='position:fixed;inset:0;z-index:9999;background:#152d40aa;display:flex;align-items:center;justify-content:center;padding:16px';
-    overlay.innerHTML='<div style="background:white;color:#18394d;border-radius:12px;padding:20px;width:min(100%,420px);max-height:90vh;overflow:auto"><h3>Reporte PDF</h3><p id="atlasPdfStatus" role="status">Preparando documento…</p><div style="display:grid;gap:10px"><button class="btn btn-primary" id="atlasPdfOpen" disabled>Abrir PDF para imprimir</button><button class="btn btn-secondary" id="atlasPdfDownload" disabled>Descargar PDF</button><button class="btn btn-secondary" id="atlasPdfSend" disabled>Compartir PDF</button><button class="btn btn-secondary" id="atlasPdfClose">Cerrar</button></div></div>';
+    overlay.innerHTML='<div style="background:white;color:#18394d;border-radius:12px;padding:20px;width:min(100%,420px);max-height:90vh;overflow:auto"><h3>Generar PDF</h3><p id="atlasPdfStatus" role="status">Preparando documento…</p><div style="display:grid;gap:10px"><button class="btn btn-primary" id="atlasPdfSave" disabled>Guardar PDF</button><button class="btn btn-secondary" id="atlasPdfClose">Cerrar</button></div></div>';
     document.body.append(overlay);const q=id=>overlay.querySelector('#'+id),status=q('atlasPdfStatus');let url=null,frame=null;
     q('atlasPdfClose').onclick=()=>{overlay.remove();if(url)setTimeout(()=>URL.revokeObjectURL(url),120000);};
     try{
@@ -1631,15 +1628,17 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
       for(let i=0;i<pages.length;i++){status.textContent='Generando página '+(i+1)+' de '+pages.length+'…';const el=pages[i];const width=Math.ceil(el.offsetWidth),height=Math.ceil(Math.max(el.offsetHeight,el.scrollHeight));if(!width||!height)throw Error('Página sin dimensiones');const canvas=await window.html2canvas(el,{scale:Math.min(1.5,Math.sqrt(2500000/(width*height))),width,height,windowWidth:1000,windowHeight:Math.max(1400,height+20),backgroundColor:'#fff',useCORS:true,scrollX:0,scrollY:0});const jpeg=canvas.toDataURL('image/jpeg',.92);if(!jpeg.startsWith('data:image/jpeg'))throw Error('Página vacía');if(i)pdf.addPage();const ratio=Math.min(194/canvas.width,281/canvas.height);pdf.addImage(jpeg,'JPEG',(210-canvas.width*ratio)/2,8,canvas.width*ratio,canvas.height*ratio);canvas.width=1;canvas.height=1;}
       const blob=pdf.output('blob');if(!blob.size)throw Error('PDF vacío');url=URL.createObjectURL(blob);let file;try{file=new File([blob],name+'.pdf',{type:'application/pdf'});}catch(e){}
       const download=()=>{const link=document.createElement('a');link.href=url;link.download=name+'.pdf';document.body.append(link);link.click();link.remove();};
-      q('atlasPdfOpen').onclick=()=>{window.open(url,'_blank')||download();};
-      q('atlasPdfDownload').onclick=download;
-      q('atlasPdfSend').onclick=async()=>{try{if(file&&navigator.canShare?.({files:[file]}))await navigator.share({files:[file],title:name});else download();}catch(e){if(e.name!=='AbortError')download();}};
-      for(const id of ['atlasPdfOpen','atlasPdfDownload','atlasPdfSend'])q(id).disabled=false;
-      status.textContent='PDF listo · '+pages.length+' página(s). Abre el archivo para imprimirlo o compartirlo.';
+      const save=async()=>{try{if(file&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:name});}else{download();}}catch(e){if(e.name!=='AbortError')download();}};
+      if(!overlay.isConnected){URL.revokeObjectURL(url);return;}
+      q('atlasPdfSave').onclick=save;q('atlasPdfSave').disabled=false;
+      status.textContent='PDF listo · '+pages.length+' página(s).';
+      // Safari puede exigir un nuevo toque para abrir su menú nativo.
+      if(navigator.userActivation?.isActive&&file&&navigator.canShare?.({files:[file]})){await save();}
+      else{download();status.textContent='PDF generado. Si no se abrió la descarga, pulsa Guardar PDF.';}
     }catch(e){status.textContent='No se pudo generar el PDF: '+e.message;}finally{frame?.remove();}
   }
-  document.getElementById('shareWhatsapp').addEventListener('click',atlasShareReport);
-  document.getElementById('shareCopiar').addEventListener('click',atlasShareReport);
+
+
 
   function buildOfficialDocHtml(r, client, photos){
     const client_ = client || {};
@@ -1772,7 +1771,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
   }
   window.addEventListener('beforeprint',bmFitPreventivePrint);
 
-  document.getElementById('shareImprimir').addEventListener('click',atlasShareReport);
+
 
 
   // ------------------ FICHA INTEGRAL POR CLIENTE (BIO-MIND) ------------------
