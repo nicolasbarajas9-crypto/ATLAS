@@ -247,15 +247,10 @@
         img.onerror = () => reject(new Error('Imagen inválida'));
         img.onload = ()=>{
           let w = img.width, h = img.height;
-          if(w > maxWidth){
-            h = Math.round(h * (maxWidth / w));
-            w = maxWidth;
-          }
+          if(Math.max(w,h)>maxWidth){const factor=maxWidth/Math.max(w,h);w=Math.max(1,Math.round(w*factor));h=Math.max(1,Math.round(h*factor));}
           const canvas = document.createElement('canvas');
           canvas.width = w; canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, w, h);
-          resolve(canvas.toDataURL('image/jpeg', quality));
+          try{const ctx = canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);const data=canvas.toDataURL('image/jpeg',quality);if(!data.startsWith('data:image/jpeg'))throw Error('Imagen vacía');resolve(data);}catch(err){reject(err);}
         };
         img.src = e.target.result;
       };
@@ -271,8 +266,9 @@
         <button class="remove" data-remove="${idx}">✕</button>
       </div>
     `).join('');
-    grid.innerHTML = thumbs + `<div class="photo-add" id="btnAddPhoto"><span class="icon">＋</span>Foto</div>`;
+    grid.innerHTML = thumbs + `<button type="button" class="photo-add" id="btnAddPhoto"><span class="icon">＋</span>Galería / archivos</button><button type="button" class="photo-add" id="btnCameraPhoto"><span class="icon">＋</span>Tomar foto</button>`;
     document.getElementById('btnAddPhoto').addEventListener('click', ()=>document.getElementById('f_fotoInput').click());
+    document.getElementById('btnCameraPhoto').addEventListener('click', ()=>document.getElementById('f_cameraInput').click());
     grid.querySelectorAll('img[data-idx]').forEach(img=>{
       img.addEventListener('click', ()=>openLightbox(img.src));
     });
@@ -286,7 +282,7 @@
   }
 
   let photosProcessing=false;
-  document.getElementById('f_fotoInput').addEventListener('change', async (ev)=>{
+  for(const inputId of ['f_fotoInput','f_cameraInput'])document.getElementById(inputId).addEventListener('change', async (ev)=>{
     const files = Array.from(ev.target.files || []);
     if(files.length === 0) return;
     const note = document.getElementById('photoCompressing');
@@ -1408,17 +1404,18 @@
   function atlasShareControls(win,name,selector,landscape=''){
     if(!win)return;
     const install=()=>{
-      const doc=win.document;doc.title=name;const bar=doc.createElement('div');bar.className='atlas-pdf-controls';bar.style.cssText='display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;padding:12px;background:#e9f5f5;font:14px Arial;color:#174774';
+      const doc=win.document;if(doc.querySelector('.atlas-pdf-controls'))return;doc.title=name;const bar=doc.createElement('div');bar.className='atlas-pdf-controls';bar.style.cssText='display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;padding:12px;background:#e9f5f5;font:14px Arial;color:#174774';
       const status=doc.createElement('span');status.textContent='';
       const make=doc.createElement('button');make.textContent='Preparar PDF';const send=doc.createElement('button');send.textContent='Compartir por WhatsApp';send.disabled=true;const down=doc.createElement('button');down.textContent='Descargar PDF';down.disabled=true;
       for(const b of [make,send,down])b.style.cssText='border:1px solid #087e89;border-radius:6px;background:white;color:#174774;padding:9px 12px;font-weight:bold';
-      const print=doc.createElement('button');print.textContent='Abrir PDF para imprimir';print.style.cssText=make.style.cssText;print.disabled=true;print.onclick=()=>{if(!file)return;const url=win.URL.createObjectURL(file);const a=doc.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';doc.body.append(a);a.click();a.remove();setTimeout(()=>win.URL.revokeObjectURL(url),120000);};bar.append(print,down,send,status,make);for(const old of doc.querySelectorAll('.bm-mb-print-controls,.print-actions,.atlas-print-fallback,.actions'))old.style.display='none';doc.body.prepend(bar);const style=doc.createElement('style');style.textContent='@media print{.atlas-pdf-controls{display:none!important}}';doc.head.append(style);
-      let file=null;
-      function load(src){return new Promise((resolve,reject)=>{const el=doc.createElement('script');let timer=setTimeout(()=>{el.remove();reject(new Error('No se pudo cargar la herramienta PDF'));},12000);el.src=src;el.onload=()=>{clearTimeout(timer);resolve()};el.onerror=()=>{clearTimeout(timer);reject(new Error('No se pudo cargar la herramienta PDF'))};doc.head.append(el);});}
-      function download(){if(!file)return;const a=doc.createElement('a');const url=win.URL.createObjectURL(file);a.href=url;a.download=file.name;doc.body.append(a);a.click();a.remove();setTimeout(()=>win.URL.revokeObjectURL(url),60000);}
+      const print=doc.createElement('button');print.textContent='Abrir PDF para imprimir';print.style.cssText=make.style.cssText;print.disabled=true;print.onclick=()=>{if(!pdfBlob)return;const url=win.URL.createObjectURL(pdfBlob);const a=doc.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';doc.body.append(a);a.click();a.remove();setTimeout(()=>win.URL.revokeObjectURL(url),120000);};bar.append(print,down,send,status,make);for(const old of doc.querySelectorAll('.bm-mb-print-controls,.print-actions,.atlas-print-fallback,.actions'))old.style.display='none';doc.body.prepend(bar);const style=doc.createElement('style');style.textContent='@media print{.atlas-pdf-controls{display:none!important}}';doc.head.append(style);
+      let file=null, pdfBlob=null;
+      function load(src){return new Promise((resolve,reject)=>{const el=doc.createElement('script');let timer=setTimeout(()=>{el.remove();reject(new Error('Tiempo agotado al cargar la herramienta PDF'));},25000);el.src=src;el.onload=()=>{clearTimeout(timer);resolve()};el.onerror=()=>{clearTimeout(timer);reject(new Error('No se pudo cargar la herramienta PDF'))};doc.head.append(el);});}
+      async function library(urls,ready){if(ready())return;let error;for(const url of urls){try{await load(url);if(ready())return;}catch(e){error=e;}}throw error||new Error('Biblioteca PDF no disponible');}
+      function download(){if(!pdfBlob)return;const a=doc.createElement('a');const url=win.URL.createObjectURL(pdfBlob);a.href=url;a.download=name+'.pdf';doc.body.append(a);a.click();a.remove();setTimeout(()=>win.URL.revokeObjectURL(url),60000);}
       make.onclick=async()=>{make.disabled=true;status.textContent='Generando PDF…';try{
-        if(!win.html2canvas)await load('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
-        if(!win.jspdf)await load('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js');
+        await library(['https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js','https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'],()=>typeof win.html2canvas==='function');
+        await library(['https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js','https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js'],()=>typeof win.jspdf?.jsPDF==='function');
         const pages=[...doc.querySelectorAll(selector)];if(!pages.length)throw new Error('No hay páginas para exportar');
         await Promise.all([...doc.images].map(im=>im.decode?im.decode().catch(()=>{}):Promise.resolve()));
         const format=landscape==='a3'?'a3':'a4';const pdf=new win.jspdf.jsPDF({orientation:landscape?'landscape':'portrait',unit:'mm',format,compress:true});
@@ -1440,7 +1437,7 @@
             if(el.classList.contains('bm-corrective-document')){el.style.setProperty('min-height','272mm','important');el.style.setProperty('display','flex','important');el.style.setProperty('flex-direction','column','important');}
             if(el.classList.contains('bm-mb-page'))el.style.setProperty('height','auto','important');
             const height=Math.ceil(Math.max(el.scrollHeight,el.offsetHeight));
-            canvas=await win.html2canvas(el,{scale:Math.min(2,Math.sqrt(12000000/(widthPx*height))),backgroundColor:'#ffffff',useCORS:true,windowWidth:Math.max(1200,widthPx+40),windowHeight:Math.max(1200,height+40),height,width:widthPx,scrollX:0,scrollY:0,onclone(cloned){cloned.documentElement.style.setProperty('min-width',widthPx+'px','important');cloned.body.style.setProperty('min-width',widthPx+'px','important');}});
+            canvas=await win.html2canvas(el,{scale:Math.min(1.6,Math.sqrt(3000000/(widthPx*height))),backgroundColor:'#ffffff',useCORS:true,windowWidth:Math.max(1200,widthPx+40),windowHeight:Math.max(1200,height+40),height,width:widthPx,scrollX:0,scrollY:0,onclone(cloned){cloned.documentElement.style.setProperty('min-width',widthPx+'px','important');cloned.body.style.setProperty('min-width',widthPx+'px','important');}});
           }finally{
             for(const [node,value] of [[el,old],[doc.documentElement,oldRoot],[doc.body,oldBody]]){if(value===null)node.removeAttribute('style');else node.setAttribute('style',value);}
           }
@@ -1448,15 +1445,15 @@
           if(i)pdf.addPage(format,landscape?'landscape':'portrait');
           const ratio=Math.min((pw-margin*2)/canvas.width,(ph-margin*2)/canvas.height);
           const w=canvas.width*ratio,h=canvas.height*ratio;
-          pdf.addImage(canvas.toDataURL('image/jpeg',0.95),'JPEG',(pw-w)/2,margin,w,h);
+          const jpeg=canvas.toDataURL('image/jpeg',0.92);if(!jpeg.startsWith('data:image/jpeg'))throw new Error('No se pudo convertir la página en imagen');pdf.addImage(jpeg,'JPEG',(pw-w)/2,margin,w,h);canvas.width=1;canvas.height=1;
 
         }
-        file=new win.File([pdf.output('blob')],name+'.pdf',{type:'application/pdf'});send.disabled=false;down.disabled=false;print.disabled=false;status.textContent='PDF listo. Selecciona WhatsApp en el menú de compartir.';
+        pdfBlob=pdf.output('blob');if(!pdfBlob.size)throw new Error('PDF vacío');try{file=new win.File([pdfBlob],name+'.pdf',{type:'application/pdf'});}catch(e){file=null;}send.disabled=false;down.disabled=false;print.disabled=false;status.textContent='PDF listo. Selecciona WhatsApp en el menú de compartir.';
       }catch(e){status.textContent='No se pudo generar el PDF automáticamente. Usa Imprimir / Guardar PDF. '+e.message;}finally{make.disabled=false;}};
       down.onclick=download;
-      send.onclick=async()=>{if(!file)return;try{if(win.navigator.canShare?.({files:[file]})){await win.navigator.share({files:[file],title:name});}else{download();status.textContent='PDF descargado. Adjúntalo en Gmail, WhatsApp u otra aplicación.';}}catch(e){if(e.name!=='AbortError'){download();status.textContent='PDF descargado. Adjúntalo en WhatsApp.';}}};
+      send.onclick=async()=>{if(!pdfBlob)return;try{if(file&&win.navigator.canShare?.({files:[file]})){await win.navigator.share({files:[file],title:name});}else{download();status.textContent='PDF descargado. Adjúntalo en Gmail, WhatsApp u otra aplicación.';}}catch(e){if(e.name!=='AbortError'){download();status.textContent='PDF descargado. Adjúntalo en WhatsApp.';}}};
       make.click();
-    };if(win.document.readyState==='complete')install();else win.addEventListener('load',install,{once:true});
+    };if(win.document.readyState==='complete')install();else{win.addEventListener('load',install,{once:true});setTimeout(()=>{if(!win.closed)install();},2500);}
   }
 
   function bmMBPrintPreventive(records,shareOnly=false){
@@ -1566,7 +1563,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
         const body=(r.checklistMB?.checks?.length||0)>30?bmMBLongPreventivePages(r,client,photos):bmMBPreventivePages(r,client,photos);
         win.document.open();win.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${bmE(name)}</title>${bmMBPrintCss()}</head><body class="bm-mb-print-document"><div class="bm-mb-print-controls"><button onclick="window.print()">Imprimir / Guardar PDF</button></div>${body}</body></html>`);win.document.close();atlasShareControls(win,name,'.bm-mb-page');
       }else{
-        const css=[...document.querySelectorAll('style,link[rel="stylesheet"]')].map(x=>x.tagName==='LINK'?'<link rel="stylesheet" href="'+escapeHtml(x.href)+'">':x.outerHTML).join('');
+        const css=[...document.querySelectorAll('style,link[rel="stylesheet"]')].map(x=>{if(x.tagName!=='LINK')return x.outerHTML;try{return '<style>'+[...x.sheet.cssRules].map(r=>r.cssText).join('\n')+'</style>';}catch(e){return '<link rel="stylesheet" href="'+escapeHtml(x.href)+'">';}}).join('');
         win.document.open();win.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${bmE(name)}</title>${css}<style>body{background:white!important;display:block!important;overflow:visible!important}#printArea{display:block!important;position:static!important;width:194mm!important;margin:auto!important}.officialdoc,.photo-sheet{max-width:none!important;box-sizing:border-box}.officialdoc{display:flex!important;flex-direction:column;min-height:272mm}.officialdoc table{flex:0 0 auto;table-layout:fixed}.officialdoc td,.officialdoc th{font-size:10.5px!important;line-height:1.22!important;padding:1.5mm 1.4mm!important;overflow-wrap:anywhere}.officialdoc .section-body{white-space:pre-wrap;text-align:left!important;padding:2mm!important;min-height:0}.officialdoc .sig-img{max-height:14mm!important}.officialdoc .brand-cell img{max-height:14mm!important;max-width:48mm!important}.photo-sheet{display:flex!important;flex-direction:column} .atlas-print-fallback{padding:10px;text-align:center}@media print{.atlas-print-fallback{display:none!important}}</style></head><body><div id="printArea">${buildOfficialDocHtml(r,client,photos)}</div><div class="atlas-print-fallback"><button onclick="window.print()">Imprimir / Guardar PDF</button></div></body></html>`);win.document.close();atlasShareControls(win,name,'.bm-corrective-document,.photo-sheet');
       }
     }catch(e){win.close();toast('No se pudo preparar el reporte: '+e.message);}
