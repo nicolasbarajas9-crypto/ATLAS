@@ -1618,20 +1618,60 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
       await atlasLoadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js',()=>typeof window.jspdf?.jsPDF==='function').catch(()=>atlasLoadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js',()=>typeof window.jspdf?.jsPDF==='function'));
       const preventive=r.tipoMantenimiento==='preventivo';
       const css=preventive?bmMBPrintCss():[...document.querySelectorAll('style,link[rel="stylesheet"]')].map(x=>{if(x.tagName!=='LINK')return x.outerHTML;try{return '<style>'+[...x.sheet.cssRules].map(r=>r.cssText).join('\n')+'</style>';}catch(e){return '<link rel="stylesheet" href="'+escapeHtml(x.href)+'">';}}).join('');
-      const body=preventive?((r.checklistMB?.checks?.length||0)>30?bmMBLongPreventivePages(r,client,photos):bmMBPreventivePages(r,client,photos)):'<div id="printArea">'+buildOfficialDocHtml(r,client,photos)+'</div>';
+      const body=preventive?((r.checklistMB?.checks?.length||0)>30?bmMBLongPreventivePages(r,client,[]):bmMBPreventivePages(r,client,[])):'<div id="printArea">'+buildOfficialDocHtml(r,client,[])+'</div>';
       frame=document.createElement('iframe');frame.setAttribute('aria-hidden','true');frame.style.cssText='position:fixed;left:-2000px;top:0;width:1000px;height:1400px;border:0;pointer-events:none';document.body.append(frame);
       const doc=frame.contentDocument;doc.open();doc.write('<!doctype html><html><head><meta charset="utf-8">'+css+'<style>html,body{width:1000px!important;min-width:1000px!important;margin:0!important;background:white!important;display:block!important;overflow:visible!important;-webkit-text-size-adjust:100%}#printArea{display:block!important;position:static!important;width:194mm!important;margin:0!important;visibility:visible!important}#printArea *{visibility:visible!important}.officialdoc,.photo-sheet,.bm-mb-page{width:194mm!important;max-width:none!important;box-sizing:border-box;overflow:visible!important;box-shadow:none!important;margin:0!important}.bm-mb-page{height:auto!important;min-height:270mm}.officialdoc{display:block!important;min-height:270mm}.officialdoc table{table-layout:fixed;width:100%}.officialdoc td,.officialdoc th{font-size:10.5px!important;line-height:1.22!important;padding:1.5mm 1.4mm!important;overflow-wrap:anywhere}.officialdoc .section-body{white-space:pre-wrap;text-align:left!important;padding:2mm!important}.officialdoc .sig-img{max-height:14mm!important}.officialdoc .brand-cell img{max-height:14mm!important;max-width:48mm!important}.photo-sheet{display:flex!important;flex-direction:column}</style></head><body>'+body+'</body></html>');doc.close();
       await Promise.all([...doc.images].map(im=>new Promise(resolve=>{if(im.complete)return resolve();const timer=setTimeout(resolve,10000);im.addEventListener('load',()=>{clearTimeout(timer);resolve();},{once:true});im.addEventListener('error',()=>{clearTimeout(timer);resolve();},{once:true});})));
       await new Promise(resolve=>setTimeout(resolve,200));
-      const pages=[...doc.querySelectorAll(preventive?'.bm-mb-page':'.bm-corrective-document,.photo-sheet')];if(!pages.length)throw Error('No hay páginas');
+      // Use fixed PDF coordinates for evidence pages, not responsive HTML or CSS grid.
+      // The same PDF layout is used on phones, tablets and desktop.
+      const pages=[...doc.querySelectorAll(preventive?'.bm-mb-page:not(.bm-mb-photos)':'.bm-corrective-document')];
+      if(!pages.length)throw Error('No hay páginas de reporte');
       const pdf=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
-      for(let i=0;i<pages.length;i++){status.textContent='Generando página '+(i+1)+' de '+pages.length+'…';const el=pages[i];const width=Math.ceil(el.offsetWidth),height=Math.ceil(Math.max(el.offsetHeight,el.scrollHeight));if(!width||!height)throw Error('Página sin dimensiones');const canvas=await window.html2canvas(el,{scale:Math.min(1.5,Math.sqrt(2500000/(width*height))),width,height,windowWidth:1000,windowHeight:Math.max(1400,height+20),backgroundColor:'#fff',useCORS:true,scrollX:0,scrollY:0});const jpeg=canvas.toDataURL('image/jpeg',.92);if(!jpeg.startsWith('data:image/jpeg'))throw Error('Página vacía');if(i)pdf.addPage();const ratio=Math.min(194/canvas.width,281/canvas.height);pdf.addImage(jpeg,'JPEG',(210-canvas.width*ratio)/2,8,canvas.width*ratio,canvas.height*ratio);canvas.width=1;canvas.height=1;}
+      const photoPages=Math.ceil(photos.length/6),totalPages=pages.length+photoPages;
+      for(let i=0;i<pages.length;i++){
+        status.textContent='Generando página '+(i+1)+' de '+totalPages+'…';
+        const el=pages[i];const width=Math.ceil(el.offsetWidth),height=Math.ceil(Math.max(el.offsetHeight,el.scrollHeight));
+        if(!width||!height)throw Error('Página sin dimensiones');
+        const canvas=await window.html2canvas(el,{scale:Math.min(1.5,Math.sqrt(2500000/(width*height))),width,height,windowWidth:1000,windowHeight:Math.max(1400,height+20),backgroundColor:'#fff',useCORS:true,scrollX:0,scrollY:0});
+        const jpeg=canvas.toDataURL('image/jpeg',.92);if(!jpeg.startsWith('data:image/jpeg'))throw Error('Página vacía');
+        if(i)pdf.addPage();const ratio=Math.min(194/canvas.width,281/canvas.height);
+        pdf.addImage(jpeg,'JPEG',(210-canvas.width*ratio)/2,8,canvas.width*ratio,canvas.height*ratio);canvas.width=1;canvas.height=1;
+      }
+      // Preventive templates may contain inline evidence; remove those from the main
+      // document before capture (handled above when assembling its HTML).
+      for(let p=0;p<photoPages;p++){
+        status.textContent='Generando evidencias '+(p+1)+' de '+photoPages+'…';
+        pdf.addPage();const group=photos.slice(p*6,p*6+6);
+        pdf.setFont('helvetica','bold');pdf.setFontSize(12);pdf.setTextColor(33,70,94);
+        pdf.text('REGISTRO FOTOGRÁFICO',105,14,{align:'center'});
+        pdf.setFontSize(9);pdf.text('MB EQUIPOS BIOMÉDICOS',105,19,{align:'center'});
+        pdf.setFont('helvetica','normal');pdf.setFontSize(8);
+        const metadata=[client?.nombre||r.clienteNombre||'',r.nombreEquipo||'',r.numero||''].filter(Boolean).join(' · ');
+        const metaLines=pdf.splitTextToSize(metadata,188).slice(0,3);pdf.text(metaLines,105,25,{align:'center'});
+        pdf.setDrawColor(155,175,189);pdf.setLineWidth(.35);pdf.line(8,37,202,37);
+        const cols=group.length===1?1:group.length>=5?3:2,rows=Math.ceil(group.length/cols);
+        const gap=4,usableWidth=194,cellW=(usableWidth-(cols-1)*gap)/cols,cellH=Math.min(210,(237-(rows-1)*gap)/rows);
+        for(let k=0;k<group.length;k++){
+          const row=Math.floor(k/cols),col=k%cols,itemsInRow=Math.min(cols,group.length-row*cols),rowWidth=itemsInRow*cellW+(itemsInRow-1)*gap;
+          const x=(210-rowWidth)/2+col*(cellW+gap),y=40+row*(cellH+gap);
+          pdf.setDrawColor(185,198,207);pdf.setLineWidth(.25);pdf.rect(x,y,cellW,cellH);
+          pdf.setFontSize(8);pdf.setFont('helvetica','bold');pdf.setTextColor(33,70,94);
+          pdf.text('Evidencia '+(p*6+k+1)+' de '+photos.length,x+cellW/2,y+5,{align:'center'});
+          const src=group[k],info=pdf.getImageProperties(src),w=info.width,h=info.height;
+          if(!w||!h)throw Error('Fotografía '+(p*6+k+1)+' inválida');
+          const scale=Math.min((cellW-4)/w,(cellH-10)/h),iw=w*scale,ih=h*scale;
+          pdf.addImage(src,info.fileType||'JPEG',x+(cellW-iw)/2,y+8+(cellH-10-ih)/2,iw,ih);
+        }
+        pdf.setFont('helvetica','normal');pdf.setFontSize(8);pdf.setTextColor(82,98,114);
+        pdf.text('Registro fotográfico · '+(p+1)+' de '+photoPages,202,287,{align:'right'});
+      }
       const blob=pdf.output('blob');if(!blob.size)throw Error('PDF vacío');url=URL.createObjectURL(blob);let file;try{file=new File([blob],name+'.pdf',{type:'application/pdf'});}catch(e){}
       const download=()=>{const link=document.createElement('a');link.href=url;link.download=name+'.pdf';document.body.append(link);link.click();link.remove();};
       const save=async()=>{try{if(file&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:name});}else{download();}}catch(e){if(e.name!=='AbortError')download();}};
       if(!overlay.isConnected){URL.revokeObjectURL(url);return;}
       q('atlasPdfSave').onclick=save;q('atlasPdfSave').disabled=false;
-      status.textContent='PDF listo · '+pages.length+' página(s).';
+      status.textContent='PDF listo · '+totalPages+' página(s).';
       // Safari puede exigir un nuevo toque para abrir su menú nativo.
       if(navigator.userActivation?.isActive&&file&&navigator.canShare?.({files:[file]})){await save();}
       else{download();status.textContent='PDF generado. Si no se abrió la descarga, pulsa Guardar PDF.';}
