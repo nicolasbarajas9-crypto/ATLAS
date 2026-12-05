@@ -35,6 +35,17 @@ jobs:
       - uses: grafana/setup-k6-action@v1
       - name: Run local k6 smoke load
         run: k6 run --summary-export=atlas-k6-summary.json test-lab/performance/load.js
+      - name: Stream results to Grafana Cloud when authorized
+        env:
+          K6_CLOUD_TOKEN: ${{ secrets.K6_CLOUD_TOKEN }}
+          K6_CLOUD_STACK_ID: ${{ secrets.K6_CLOUD_STACK_ID }}
+          K6_CLOUD_PROJECT_ID: ${{ secrets.K6_CLOUD_PROJECT_ID }}
+        run: |
+          if [ -z "$K6_CLOUD_TOKEN" ] || [ -z "$K6_CLOUD_STACK_ID" ] || [ -z "$K6_CLOUD_PROJECT_ID" ]; then
+            echo "Grafana Cloud not configured; local results are available."
+            exit 0
+          fi
+          k6 cloud run --local-execution test-lab/performance/load.js
       - name: Save metrics
         if: always()
         uses: actions/upload-artifact@v4
