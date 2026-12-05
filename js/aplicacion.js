@@ -1422,9 +1422,30 @@
         const format=landscape==='a3'?'a3':'a4';const pdf=new win.jspdf.jsPDF({orientation:landscape?'landscape':'portrait',unit:'mm',format,compress:true});
         const pw=pdf.internal.pageSize.getWidth(),ph=pdf.internal.pageSize.getHeight(),margin=landscape?8:8;
         for(let i=0;i<pages.length;i++){
-          const el=pages[i];const old=el.getAttribute('style');el.style.boxShadow='none';el.style.maxWidth='none';el.style.overflow='visible';
-          let canvas;try{canvas=await win.html2canvas(el,{scale:2,backgroundColor:'#ffffff',useCORS:true,windowWidth:Math.max(1200,el.scrollWidth),height:Math.max(el.scrollHeight,el.offsetHeight),width:Math.max(el.scrollWidth,el.offsetWidth)});}finally{if(old===null)el.removeAttribute('style');else el.setAttribute('style',old);}
-          if(i)pdf.addPage(format,landscape?'landscape':'portrait');const ratio=Math.min((pw-margin*2)/canvas.width,(ph-margin*2)/canvas.height);const w=canvas.width*ratio,h=canvas.height*ratio;pdf.addImage(canvas.toDataURL('image/jpeg',0.95),'JPEG',(pw-w)/2,margin,w,h);
+          const el=pages[i], old=el.getAttribute('style');
+          const widthMm=landscape==='a3'?404:landscape?(el.classList.contains('sheet')?287:280):(el.classList.contains('portrait')?192:194);
+          const widthPx=Math.round(widthMm*96/25.4);
+          const oldRoot=doc.documentElement.getAttribute('style'),oldBody=doc.body.getAttribute('style');
+          let canvas;
+          try{
+            doc.documentElement.style.setProperty('min-width',widthPx+'px','important');
+            doc.body.style.setProperty('min-width',widthPx+'px','important');
+            el.style.setProperty('width',widthPx+'px','important');
+            el.style.setProperty('max-width','none','important');
+            el.style.setProperty('box-shadow','none','important');
+            el.style.setProperty('overflow','visible','important');
+            el.style.setProperty('margin','0','important');
+            const height=Math.ceil(Math.max(el.scrollHeight,el.offsetHeight));
+            canvas=await win.html2canvas(el,{scale:Math.min(2,Math.sqrt(12000000/(widthPx*height))),backgroundColor:'#ffffff',useCORS:true,windowWidth:Math.max(1200,widthPx+40),windowHeight:Math.max(1200,height+40),height,width:widthPx,scrollX:0,scrollY:0,onclone(cloned){cloned.documentElement.style.setProperty('min-width',widthPx+'px','important');cloned.body.style.setProperty('min-width',widthPx+'px','important');}});
+          }finally{
+            for(const [node,value] of [[el,old],[doc.documentElement,oldRoot],[doc.body,oldBody]]){if(value===null)node.removeAttribute('style');else node.setAttribute('style',value);}
+          }
+          if(!canvas.width||!canvas.height)throw new Error('Página PDF vacía');
+          if(i)pdf.addPage(format,landscape?'landscape':'portrait');
+          const ratio=Math.min((pw-margin*2)/canvas.width,(ph-margin*2)/canvas.height);
+          const w=canvas.width*ratio,h=canvas.height*ratio;
+          pdf.addImage(canvas.toDataURL('image/jpeg',0.95),'JPEG',(pw-w)/2,margin,w,h);
+
         }
         file=new win.File([pdf.output('blob')],name+'.pdf',{type:'application/pdf'});send.disabled=false;down.disabled=false;status.textContent='PDF listo. Selecciona WhatsApp en el menú de compartir.';
       }catch(e){status.textContent='No se pudo generar el PDF automáticamente. Usa Imprimir / Guardar PDF. '+e.message;}finally{make.disabled=false;}};
@@ -1541,7 +1562,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
         const body=(r.checklistMB?.checks?.length||0)>30?bmMBLongPreventivePages(r,client,photos):bmMBPreventivePages(r,client,photos);
         win.document.open();win.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${bmE(name)}</title>${bmMBPrintCss()}</head><body class="bm-mb-print-document"><div class="bm-mb-print-controls"><button onclick="window.print()">Imprimir / Guardar PDF</button></div>${body}</body></html>`);win.document.close();atlasShareControls(win,name,'.bm-mb-page');
       }else{
-        const css=[...document.querySelectorAll('style')].map(x=>x.outerHTML).join('');
+        const css=[...document.querySelectorAll('style,link[rel="stylesheet"]')].map(x=>x.tagName==='LINK'?'<link rel="stylesheet" href="'+escapeHtml(x.href)+'">':x.outerHTML).join('');
         win.document.open();win.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${bmE(name)}</title>${css}<style>body{background:white!important;display:block!important;overflow:visible!important}#printArea{display:block!important;position:static!important;width:194mm!important;margin:auto!important}.officialdoc,.photo-sheet{display:block;max-width:none!important} .atlas-print-fallback{padding:10px;text-align:center}@media print{.atlas-print-fallback{display:none!important}}</style></head><body><div id="printArea">${buildOfficialDocHtml(r,client,photos)}</div><div class="atlas-print-fallback"><button onclick="window.print()">Imprimir / Guardar PDF</button></div></body></html>`);win.document.close();atlasShareControls(win,name,'.bm-corrective-document,.photo-sheet');
       }
     }catch(e){win.close();toast('No se pudo preparar el reporte: '+e.message);}
