@@ -575,7 +575,7 @@
     catch(e){ return null; }
   }
   async function photoKeys(prefix){
-    try{ const db=await photoDb(); return await new Promise((resolve,reject)=>{ const tx=db.transaction(PHOTO_STORE,'readonly'); const req=tx.objectStore(PHOTO_STORE).getAllKeys(); req.onsuccess=()=>{db.close();resolve(req.result.filter(k=>String(k).startsWith(prefix)))}; req.onerror=()=>{db.close();reject(req.error)}; }); }
+    try{ const db=await photoDb(); return await new Promise((resolve,reject)=>{ const tx=db.transaction(PHOTO_STORE,'readonly'); const req=tx.objectStore(PHOTO_STORE).getAllKeys(prefix?IDBKeyRange.bound(prefix,prefix+'\uffff'):undefined); req.onsuccess=()=>{db.close();resolve(req.result.filter(k=>String(k).startsWith(prefix)))}; req.onerror=()=>{db.close();reject(req.error)}; }); }
     catch(e){ return []; }
   }
   async function photoDelete(key){
@@ -610,22 +610,33 @@
   document.getElementById('btnGuardarUsuario')?.addEventListener('click',saveUserForm);
   document.getElementById('modalUsuario')?.addEventListener('click',e=>{if(e.target.id==='modalUsuario')closeUserModal();});
 
-  document.getElementById('reportSearch')?.addEventListener('input',renderReportesList);
-  document.getElementById('reportFilter')?.addEventListener('change',renderReportesList);
-  document.getElementById('clientSearch')?.addEventListener('input',renderClientPicker);
+  function atlasDebounce(fn,ms=140){let timer;return (...args)=>{clearTimeout(timer);timer=setTimeout(()=>fn(...args),ms);};}
+  document.getElementById('reportSearch')?.addEventListener('input',atlasDebounce(()=>renderReportesList()));
+  document.getElementById('reportFilter')?.addEventListener('change',()=>renderReportesList());
+  document.getElementById('clientSearch')?.addEventListener('input',atlasDebounce(()=>renderClientPicker(true)));
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'){document.querySelectorAll('.modal-overlay.show').forEach(m=>m.classList.remove('show')); document.getElementById('lightbox').classList.remove('show');} });
   document.querySelectorAll('.modal-overlay').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('show');}));
 
   // ---------- load data ----------
+  let atlasClientIndex=new Map();
+  let atlasReportLimit=40, atlasReportQuery='', atlasClientLimit=60, atlasClientQuery='';
+  let atlasStatsDirty=true;
+  async function atlasReadMany(keys){
+    const out=[];
+    // Bounded parallel reads avoid thousands of sequential platform waits.
+    for(let i=0;i<keys.length;i+=64){
+      const values=await Promise.all(keys.slice(i,i+64).map(k=>storeGet(k)));
+      for(const value of values)if(value)out.push(value);
+      if(i+64<keys.length)await new Promise(resolve=>setTimeout(resolve,0));
+    }
+    return out;
+  }
   async function loadClients(){
     const keys = await storeList('client:');
-    const clients = [];
-    for(const k of keys){
-      const v = await storeGet(k);
-      if(v) clients.push(v);
-    }
+    const clients = await atlasReadMany(keys);
     clients.sort((a,b)=> (a.nombre||'').localeCompare(b.nombre||''));
     state.clients = clients;
+    atlasClientIndex=new Map(clients.map(c=>[c.id,c]));atlasStatsDirty=true;
     document.getElementById('loadingNoteClientes').style.display = 'none';
     renderClientesList();
     renderClientPicker();
@@ -633,13 +644,10 @@
 
   async function loadReports(){
     const keys = await storeList('report:');
-    const reports = [];
-    for(const k of keys){
-      const v = await storeGet(k);
-      if(v) reports.push(v);
-    }
+    const reports = await atlasReadMany(keys);
     reports.sort((a,b)=> (b.createdAt||0) - (a.createdAt||0));
     state.reports = reports;
+    atlasStatsDirty=true;atlasReportLimit=40;
     document.getElementById('loadingNote').style.display = 'none';
     renderReportesList();
   }
@@ -706,12 +714,11 @@
     });
   }
 
-  function renderClientPicker(){
+  function renderClientPicker(searchOnly=false){
     const wrap = document.getElementById('clientPicker');
     const sel=document.getElementById('selectedClient');
     const selected=state.clients.find(c=>c.id===state.selectedClientId);
-    bmRefreshNewServiceEquipment();
-    refreshReportNumberPreview();
+    if(!searchOnly){bmRefreshNewServiceEquipment();refreshReportNumberPreview();}
     if(sel){
       sel.textContent=selected?'✓ '+selected.nombre+(selected.ciudad?' · '+selected.ciudad:''):'';
       sel.style.display=selected?'block':'none';
@@ -720,7 +727,9 @@
     const clients=state.clients.filter(c=>!q || [c.nombre,c.nit,c.ciudad,c.contacto].join(' ').toLowerCase().includes(q));
     if(state.clients.length===0){ wrap.innerHTML=`<span style="font-size:13px;color:var(--ink-soft);">Aún no hay clientes creados.</span>`; return; }
     if(clients.length===0){ wrap.innerHTML=`<span style="font-size:13px;color:var(--ink-soft);">No se encontró el cliente.</span>`; return; }
-    wrap.innerHTML=clients.map(c=>`<div class="client-chip ${state.selectedClientId===c.id?'selected':''}" data-id="${c.id}">${escapeHtml(c.nombre)}</div>`).join('');
+    if(q!==atlasClientQuery){atlasClientQuery=q;atlasClientLimit=60;}
+    wrap.innerHTML=clients.slice(0,atlasClientLimit).map(c=>`<div class="client-chip ${state.selectedClientId===c.id?'selected':''}" data-id="${c.id}">${escapeHtml(c.nombre)}</div>`).join('')+(clients.length>atlasClientLimit?`<button type="button" class="btn btn-secondary" data-more-clients>Mostrar más clientes (${atlasClientLimit} de ${clients.length})</button>`:'');
+    wrap.querySelector('[data-more-clients]')?.addEventListener('click',()=>{atlasClientLimit+=60;renderClientPicker(true);});
     wrap.querySelectorAll('.client-chip').forEach(chip=>chip.addEventListener('click',()=>{
       state.selectedClientId=chip.dataset.id; renderClientPicker();
       const c=state.clients.find(x=>x.id===state.selectedClientId);
@@ -734,9 +743,9 @@
     const wrap = document.getElementById('reportesList');
     const q = (document.getElementById('reportSearch')?.value || '').trim().toLowerCase();
     const filter = document.getElementById('reportFilter')?.value || 'todos';
+    const queryKey=q+'|'+filter;if(queryKey!==atlasReportQuery){atlasReportQuery=queryKey;atlasReportLimit=40;}
     let list = state.reports.filter(r=>{
-      const hay = [getClientName(r),r.nombreEquipo,r.marca,r.modelo,r.serie,r.numero,r.sede].join(' ').toLowerCase();
-      const matchesQ = !q || hay.includes(q);
+      const matchesQ = !q || [getClientName(r),r.nombreEquipo,r.marca,r.modelo,r.serie,r.numero,r.sede].join(' ').toLowerCase().includes(q);
       const matchesF = filter==='todos' || filter===r.tipoMantenimiento || filter===r.estado;
       return matchesQ && matchesF;
     });
@@ -748,7 +757,7 @@
       wrap.innerHTML = `<div class="empty"><div class="glyph">⌕</div><p>No encontramos reportes.</p><p>Prueba otro término o filtro.</p></div>`;
       updateStats(); return;
     }
-    wrap.innerHTML = list.map(r=>`
+    wrap.innerHTML = list.slice(0,atlasReportLimit).map(r=>`
       <div class="card report-card" data-id="${r.id}" style="cursor:pointer;">
         <div class="top"><div>
           <div class="name">${escapeHtml(getClientName(r))}</div>
@@ -761,7 +770,8 @@
           <button class="mini-btn" data-view-report="${r.id}">Ver detalle</button>
           <button class="mini-btn primary" data-send-report="${r.id}">Generar PDF</button>
         </div>
-      </div>`).join('');
+      </div>`).join('')+(list.length>atlasReportLimit?`<button type="button" class="btn btn-secondary" data-more-reports>Mostrar más reportes (${atlasReportLimit} de ${list.length})</button>`:'');
+    wrap.querySelector('[data-more-reports]')?.addEventListener('click',()=>{atlasReportLimit+=40;renderReportesList();});
     wrap.querySelectorAll('.report-card').forEach(card=>{
       card.addEventListener('click', e=>{ if(e.target.closest('button')) return; openDetalle(card.dataset.id); });
     });
@@ -771,6 +781,7 @@
   }
 
   function updateStats(){
+    if(!atlasStatsDirty)return;atlasStatsDirty=false;
     const rs=state.reports;
     const set=(id,n)=>{const el=document.getElementById(id);if(el)el.textContent=n;};
     const sent=rs.filter(r=>r.estado==='enviado').length;
@@ -817,7 +828,7 @@
   }
 
   function getClientForReport(r){
-    return state.clients.find(c=>c.id===r.clienteId) || null;
+    return atlasClientIndex.get(r.clienteId) || null;
   }
   function getClientName(r){
     const c = getClientForReport(r);
@@ -1119,12 +1130,16 @@
     const record=state.reports.find(r=>r.id===reportId);
     const keys = Array.isArray(record?.photoKeys)?[...record.photoKeys]:await photoKeys(prefix);
     keys.sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}));
-    const photos=[];
-    for(const k of keys){
-      const value=await photoGet(k);
-      if(value) photos.push(value);
-    }
-    return photos;
+    if(!keys.length)return [];
+    try{
+      const db=await photoDb();
+      return await new Promise((resolve,reject)=>{
+        const tx=db.transaction(PHOTO_STORE,'readonly'),store=tx.objectStore(PHOTO_STORE),values=new Array(keys.length);
+        keys.forEach((key,i)=>{const req=store.get(key);req.onsuccess=()=>{values[i]=req.result||null;};});
+        tx.oncomplete=()=>{db.close();resolve(values.filter(Boolean));};
+        tx.onabort=tx.onerror=()=>{db.close();reject(tx.error);};
+      });
+    }catch(e){return (await Promise.all(keys.map(key=>photoGet(key)))).filter(Boolean);}
   }
 
   async function atlasEditReport(r){
@@ -2669,7 +2684,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     if(!okCounter){for(const key of copied)await photoDelete(key);return fail('No se pudo reservar el consecutivo');}
     const ok=await storeSet('report:'+report.id,report);
     if(!ok){for(const key of copied)await photoDelete(key);return fail('No se pudo guardar el reporte');}
-    state.reports.unshift(report);renderReportesList();
+    state.reports.unshift(report);atlasStatsDirty=true;renderReportesList();
     const list=await bmEquipments(bmBatch.clientId),linked=list.find(x=>x.id===eq.id);
     if(linked){linked.ultimo=(!linked.ultimo||d.date>=linked.ultimo)?d.date:linked.ultimo;linked.programacion=linked.programacion||{};const yr=d.date.slice(0,4),m=Number(d.date.slice(5,7));linked.programacion[yr]={...(linked.programacion[yr]||{}),[m+'-P']:'R'};const saved=await bmSaveEquipments(bmBatch.clientId,list);if(!saved)toast('Reporte guardado, pero no se pudo actualizar el cronograma');}
     d.reportId=report.id;d.reportNumber=report.numero;d.status='realizado';await bmBatchSave();bmBatchRender();toast('Preventivo guardado e incorporado al historial');
@@ -2720,6 +2735,5 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
   // ---------- init ----------
   document.getElementById('f_fecha').value = getLocalToday();
   renderPhotoGrid();
-  loadClients();
-  loadReports();
+  loadClients().then(()=>loadReports()).catch(e=>{console.error('No se pudo cargar ATLAS',e);});
 })();
