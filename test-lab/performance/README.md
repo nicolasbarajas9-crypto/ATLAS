@@ -1,0 +1,2 @@
+# Pruebas gratuitas ATLAS
+GitHub Actions ejecuta k6 localmente contra un servidor loopback temporal del laboratorio, no contra producción. Se prueban únicamente respuestas HTTP de los archivos estáticos; no se mide la base de datos, el PDF, el navegador ni la concurrencia real del ERP. El resultado JSON se descarga como artefacto de Actions. Para visualizar en Grafana Cloud se necesita configurar un destino autorizado de métricas y sus credenciales como secretos; no están configurados. No pegar tokens en el chat ni en el repositorio.

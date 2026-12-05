@@ -1,0 +1,44 @@
+name: ATLAS Test Lab performance
+on:
+  push:
+    branches: [atlas-test-lab]
+    paths:
+      - 'test-lab/**'
+      - '.github/workflows/atlas-lab-performance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lab:
+    if: github.ref == 'refs/heads/atlas-test-lab'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify synthetic dataset
+        run: node test-lab/performance/integrity.cjs
+      - name: Serve isolated lab files only
+        run: |
+          mkdir -p /tmp/atlas-lab/test-lab
+          cp test-lab/index.html test-lab/model.js /tmp/atlas-lab/test-lab/
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/atlas-lab >/tmp/atlas-lab-server.log 2>&1 &
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8765/test-lab/index.html >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - uses: grafana/setup-k6-action@v1
+      - name: Run local k6 smoke load
+        run: k6 run --summary-export=atlas-k6-summary.json test-lab/performance/load.js
+      - name: Save metrics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: atlas-k6-results
+          path: atlas-k6-summary.json
+          if-no-files-found: warn

@@ -1,0 +1,1 @@
+const fs=require('node:fs');const assert=require('node:assert/strict');const path=require('node:path');const code=fs.readFileSync(path.join(__dirname,'../model.js'),'utf8');const result=new Function(code+';return verifyAtlasLab(generateAtlasLab())')();for(const [key,value] of Object.entries(result))assert.equal(value,true,key);console.log(JSON.stringify(result,null,2));
