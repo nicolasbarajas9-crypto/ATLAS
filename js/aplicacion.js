@@ -262,8 +262,10 @@
       }finally{URL.revokeObjectURL(url);}
     };
     try{return await decode(file);}catch(e){
-      if(heic)throw new Error('Esta foto HEIC no se puede abrir en este navegador. Selecciona una copia JPG o PNG.');
-      throw e;
+      try{const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file);});const blob=await (await fetch(data)).blob();return await decode(blob);}catch(second){
+        if(heic||!file.type){try{await atlasLoadScript('https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js',()=>typeof window.heic2any==='function');const converted=await window.heic2any({blob:file,toType:'image/jpeg',quality:.8});return await decode(Array.isArray(converted)?converted[0]:converted);}catch(err){throw Error('No se pudo convertir la imagen HEIC: '+(err.message||err));}}
+        throw e;
+      }
     }
   }
 
@@ -290,6 +292,10 @@
     });
   }
 
+  function atlasLoadScript(url,ready){
+    if(ready())return Promise.resolve();
+    return new Promise((resolve,reject)=>{const script=document.createElement('script');const timer=setTimeout(()=>{script.remove();reject(Error('No se pudo cargar la biblioteca'));},30000);script.src=url;script.onload=()=>{clearTimeout(timer);ready()?resolve():reject(Error('Biblioteca no disponible'));};script.onerror=()=>{clearTimeout(timer);reject(Error('Error de conexión al cargar biblioteca'));};document.head.append(script);});
+  }
   let photosProcessing=false;
   const photoInputs=['f_fotoInput','f_cameraInput'].map(id=>document.getElementById(id));
   for(const input of photoInputs)input.addEventListener('change',async ev=>{
@@ -1602,17 +1608,35 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
 
   async function atlasShareReport(){
     const r=state.reports.find(x=>x.id===state.currentDetailId);if(!r)return;
-    const client=state.clients.find(c=>c.id===r.clienteId);const name=atlasReportName(r,client);
-    const win=window.open('','_blank');if(!win){toast('Permite ventanas emergentes para compartir el PDF');return;}
-    try{const photos=await loadPhotosForReport(r.id);document.getElementById('modalEnviar').classList.remove('show');
-      if(r.tipoMantenimiento==='preventivo'){
-        const body=(r.checklistMB?.checks?.length||0)>30?bmMBLongPreventivePages(r,client,photos):bmMBPreventivePages(r,client,photos);
-        win.document.open();win.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${bmE(name)}</title>${bmMBPrintCss()}</head><body class="bm-mb-print-document"><div class="bm-mb-print-controls"><button onclick="window.print()">Imprimir / Guardar PDF</button></div>${body}</body></html>`);win.document.close();atlasShareControls(win,name,'.bm-mb-page');
-      }else{
-        const css=[...document.querySelectorAll('style,link[rel="stylesheet"]')].map(x=>{if(x.tagName!=='LINK')return x.outerHTML;try{return '<style>'+[...x.sheet.cssRules].map(r=>r.cssText).join('\n')+'</style>';}catch(e){return '<link rel="stylesheet" href="'+escapeHtml(x.href)+'">';}}).join('');
-        win.document.open();win.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${bmE(name)}</title>${css}<style>body{background:white!important;display:block!important;overflow:visible!important}#printArea{display:block!important;position:static!important;width:194mm!important;margin:auto!important}.officialdoc,.photo-sheet{max-width:none!important;box-sizing:border-box}.officialdoc{display:flex!important;flex-direction:column;min-height:272mm}.officialdoc table{flex:0 0 auto;table-layout:fixed}.officialdoc td,.officialdoc th{font-size:10.5px!important;line-height:1.22!important;padding:1.5mm 1.4mm!important;overflow-wrap:anywhere}.officialdoc .section-body{white-space:pre-wrap;text-align:left!important;padding:2mm!important;min-height:0}.officialdoc .sig-img{max-height:14mm!important}.officialdoc .brand-cell img{max-height:14mm!important;max-width:48mm!important}.photo-sheet{display:flex!important;flex-direction:column} .atlas-print-fallback{padding:10px;text-align:center}@media print{.atlas-print-fallback{display:none!important}}</style></head><body><div id="printArea">${buildOfficialDocHtml(r,client,photos)}</div><div class="atlas-print-fallback"><button onclick="window.print()">Imprimir / Guardar PDF</button></div></body></html>`);win.document.close();atlasShareControls(win,name,'.bm-corrective-document,.photo-sheet');
-      }
-    }catch(e){win.close();toast('No se pudo preparar el reporte: '+e.message);}
+    const client=state.clients.find(c=>c.id===r.clienteId),name=atlasReportName(r,client);
+    document.getElementById('modalEnviar').classList.remove('show');
+    document.getElementById('atlasPdfDialog')?.remove();
+    const overlay=document.createElement('div');overlay.id='atlasPdfDialog';overlay.style.cssText='position:fixed;inset:0;z-index:9999;background:#152d40aa;display:flex;align-items:center;justify-content:center;padding:16px';
+    overlay.innerHTML='<div style="background:white;color:#18394d;border-radius:12px;padding:20px;width:min(100%,420px);max-height:90vh;overflow:auto"><h3>Reporte PDF</h3><p id="atlasPdfStatus" role="status">Preparando documento…</p><div style="display:grid;gap:10px"><button class="btn btn-primary" id="atlasPdfOpen" disabled>Abrir PDF para imprimir</button><button class="btn btn-secondary" id="atlasPdfDownload" disabled>Descargar PDF</button><button class="btn btn-secondary" id="atlasPdfSend" disabled>Compartir PDF</button><button class="btn btn-secondary" id="atlasPdfClose">Cerrar</button></div></div>';
+    document.body.append(overlay);const q=id=>overlay.querySelector('#'+id),status=q('atlasPdfStatus');let url=null,frame=null;
+    q('atlasPdfClose').onclick=()=>{overlay.remove();if(url)setTimeout(()=>URL.revokeObjectURL(url),120000);};
+    try{
+      const photos=await loadPhotosForReport(r.id);if(photos.length<(r.photoCount||0))throw Error('No se recuperaron todas las fotografías guardadas');
+      await atlasLoadScript('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',()=>typeof window.html2canvas==='function').catch(()=>atlasLoadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',()=>typeof window.html2canvas==='function'));
+      await atlasLoadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js',()=>typeof window.jspdf?.jsPDF==='function').catch(()=>atlasLoadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js',()=>typeof window.jspdf?.jsPDF==='function'));
+      const preventive=r.tipoMantenimiento==='preventivo';
+      const css=preventive?bmMBPrintCss():[...document.querySelectorAll('style,link[rel="stylesheet"]')].map(x=>{if(x.tagName!=='LINK')return x.outerHTML;try{return '<style>'+[...x.sheet.cssRules].map(r=>r.cssText).join('\n')+'</style>';}catch(e){return '<link rel="stylesheet" href="'+escapeHtml(x.href)+'">';}}).join('');
+      const body=preventive?((r.checklistMB?.checks?.length||0)>30?bmMBLongPreventivePages(r,client,photos):bmMBPreventivePages(r,client,photos)):'<div id="printArea">'+buildOfficialDocHtml(r,client,photos)+'</div>';
+      frame=document.createElement('iframe');frame.setAttribute('aria-hidden','true');frame.style.cssText='position:fixed;left:-2000px;top:0;width:1000px;height:1400px;border:0;pointer-events:none';document.body.append(frame);
+      const doc=frame.contentDocument;doc.open();doc.write('<!doctype html><html><head><meta charset="utf-8">'+css+'<style>html,body{width:1000px!important;min-width:1000px!important;margin:0!important;background:white!important;display:block!important;overflow:visible!important;-webkit-text-size-adjust:100%}#printArea{display:block!important;position:static!important;width:194mm!important;margin:0!important;visibility:visible!important}#printArea *{visibility:visible!important}.officialdoc,.photo-sheet,.bm-mb-page{width:194mm!important;max-width:none!important;box-sizing:border-box;overflow:visible!important;box-shadow:none!important;margin:0!important}.bm-mb-page{height:auto!important;min-height:270mm}.officialdoc{display:block!important;min-height:270mm}.officialdoc table{table-layout:fixed;width:100%}.officialdoc td,.officialdoc th{font-size:10.5px!important;line-height:1.22!important;padding:1.5mm 1.4mm!important;overflow-wrap:anywhere}.officialdoc .section-body{white-space:pre-wrap;text-align:left!important;padding:2mm!important}.officialdoc .sig-img{max-height:14mm!important}.officialdoc .brand-cell img{max-height:14mm!important;max-width:48mm!important}.photo-sheet{display:flex!important;flex-direction:column}</style></head><body>'+body+'</body></html>');doc.close();
+      await Promise.all([...doc.images].map(im=>new Promise(resolve=>{if(im.complete)return resolve();const timer=setTimeout(resolve,10000);im.addEventListener('load',()=>{clearTimeout(timer);resolve();},{once:true});im.addEventListener('error',()=>{clearTimeout(timer);resolve();},{once:true});})));
+      await new Promise(resolve=>setTimeout(resolve,200));
+      const pages=[...doc.querySelectorAll(preventive?'.bm-mb-page':'.bm-corrective-document,.photo-sheet')];if(!pages.length)throw Error('No hay páginas');
+      const pdf=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
+      for(let i=0;i<pages.length;i++){status.textContent='Generando página '+(i+1)+' de '+pages.length+'…';const el=pages[i];const width=Math.ceil(el.offsetWidth),height=Math.ceil(Math.max(el.offsetHeight,el.scrollHeight));if(!width||!height)throw Error('Página sin dimensiones');const canvas=await window.html2canvas(el,{scale:Math.min(1.5,Math.sqrt(2500000/(width*height))),width,height,windowWidth:1000,windowHeight:Math.max(1400,height+20),backgroundColor:'#fff',useCORS:true,scrollX:0,scrollY:0});const jpeg=canvas.toDataURL('image/jpeg',.92);if(!jpeg.startsWith('data:image/jpeg'))throw Error('Página vacía');if(i)pdf.addPage();const ratio=Math.min(194/canvas.width,281/canvas.height);pdf.addImage(jpeg,'JPEG',(210-canvas.width*ratio)/2,8,canvas.width*ratio,canvas.height*ratio);canvas.width=1;canvas.height=1;}
+      const blob=pdf.output('blob');if(!blob.size)throw Error('PDF vacío');url=URL.createObjectURL(blob);let file;try{file=new File([blob],name+'.pdf',{type:'application/pdf'});}catch(e){}
+      const download=()=>{const link=document.createElement('a');link.href=url;link.download=name+'.pdf';document.body.append(link);link.click();link.remove();};
+      q('atlasPdfOpen').onclick=()=>{window.open(url,'_blank')||download();};
+      q('atlasPdfDownload').onclick=download;
+      q('atlasPdfSend').onclick=async()=>{try{if(file&&navigator.canShare?.({files:[file]}))await navigator.share({files:[file],title:name});else download();}catch(e){if(e.name!=='AbortError')download();}};
+      for(const id of ['atlasPdfOpen','atlasPdfDownload','atlasPdfSend'])q(id).disabled=false;
+      status.textContent='PDF listo · '+pages.length+' página(s). Abre el archivo para imprimirlo o compartirlo.';
+    }catch(e){status.textContent='No se pudo generar el PDF: '+e.message;}finally{frame?.remove();}
   }
   document.getElementById('shareWhatsapp').addEventListener('click',atlasShareReport);
   document.getElementById('shareCopiar').addEventListener('click',atlasShareReport);
