@@ -42,10 +42,11 @@ jobs:
           K6_CLOUD_PROJECT_ID: ${{ secrets.K6_CLOUD_PROJECT_ID }}
         run: |
           if [ -z "$K6_CLOUD_TOKEN" ] || [ -z "$K6_CLOUD_STACK_ID" ] || [ -z "$K6_CLOUD_PROJECT_ID" ]; then
-            echo "Grafana Cloud not configured; local results are available."
-            exit 0
+            echo "::error::Grafana Cloud authorization incomplete. Local results remain available."
+            exit 1
           fi
           k6 cloud run --local-execution test-lab/performance/load.js
+          echo "Grafana Cloud streaming completed." >> "$GITHUB_STEP_SUMMARY"
       - name: Save metrics
         if: always()
         uses: actions/upload-artifact@v4
