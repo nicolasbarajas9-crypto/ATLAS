@@ -1,0 +1,38 @@
+name: ATLAS R15 functional browser tests
+on:
+  push:
+    branches: [atlas-test-lab]
+    paths: ['test-lab/functional/**','.github/workflows/atlas-r15-functional.yml']
+permissions:
+  contents: read
+jobs:
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Extract exact R15 source
+        run: |
+          git fetch --depth=1 origin 07659dc1939bdf051e9b0d6141c4431ad8c81d11
+          mkdir -p /tmp/atlas-r15
+          git archive FETCH_HEAD | tar -x -C /tmp/atlas-r15
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory /tmp/atlas-r15 >/tmp/r15-server.log 2>&1 &
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8766/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save @playwright/test@1.56.1
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright test --config=test-lab/functional/playwright.config.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r15-functional-results
+          path: r15-functional-results.json
+          if-no-files-found: warn
