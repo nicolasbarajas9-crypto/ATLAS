@@ -20,3 +20,19 @@ button,.btn,.bm-btn,.mobile-menu,.bm-tab,.sig-clear-btn{min-height:44px;touch-ac
 #c_rut_archivo{width:100%;} .bm-asset-hero{grid-template-columns:minmax(0,1fr)!important;}
 }
 @media screen and (max-width:380px){.work-body main{padding-inline:10px!important;}.page-bar{padding-inline:10px;}.bm-kpis{gap:7px;}.bm-kpi{padding:10px;}}
+
+/* ATLAS R08: cabecera móvil sin superposición y tipos de servicio adaptables. */
+@media screen and (max-width:700px){
+.shell > header.topbar{display:grid!important;grid-template-columns:minmax(0,1fr);gap:14px;padding:18px 16px!important;min-height:0!important;}
+.shell > header.topbar .tagline{grid-row:2;max-width:100%!important;width:auto!important;margin:0!important;font-size:13px!important;line-height:1.5!important;}
+.shell > header.topbar .hero-brandmark{grid-row:1;position:static!important;inset:auto!important;transform:none!important;width:145px!important;max-width:100%!important;justify-self:start;margin:0!important;}
+.shell > header.topbar .hero-brandmark img{max-width:100%!important;height:auto!important;}
+.shell > header.topbar .partner-badge{grid-row:3;display:flex!important;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px!important;width:100%!important;max-width:100%!important;box-sizing:border-box;margin:0!important;padding:10px 12px!important;}
+.shell > header.topbar .partner-badge span{position:static!important;white-space:normal!important;flex:1 1 120px;min-width:0;}
+.shell > header.topbar .partner-badge img{position:static!important;transform:none!important;flex:0 0 auto;max-width:100px!important;height:auto!important;}
+.shell > header.topbar .account-control{grid-row:4;margin:0!important;width:100%!important;max-width:100%!important;box-sizing:border-box;gap:10px!important;}
+.shell > header.topbar .account-name{white-space:normal!important;overflow-wrap:anywhere;}
+#tipoMantenimientoGroup{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px!important;}
+#tipoMantenimientoGroup .radio-option{min-width:0!important;box-sizing:border-box;min-height:44px;}
+#tipoMantenimientoGroup .radio-option:last-child{grid-column:1/-1;}
+}

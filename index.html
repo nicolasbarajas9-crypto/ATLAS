@@ -5,6 +5,7 @@ Se conservan los reportes históricos y los archivos XLSX originales de referenc
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<script>(function(){try{const u=new URL(location.href);let changed=false;for(const k of [...u.searchParams.keys()])if(k.startsWith("utm_")){u.searchParams.delete(k);changed=true;}if(changed)history.replaceState(history.state,"",u.pathname+u.search+u.hash);}catch(e){}})();</script>
 <title>BIO-MIND ERP · Gestión biomédica</title>
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/catalogo.css"><link rel="stylesheet" href="css/opciones-avanzadas.css">
@@ -15,7 +16,7 @@ Se conservan los reportes históricos y los archivos XLSX originales de referenc
 <link rel="stylesheet" id="bm-batch-styles" href="css/preventivos-masivos.css">
 
 <link rel="stylesheet" id="bm-rut-styles" href="css/rut.css">
-<meta name="theme-color" content="#0B1F33"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" id="atlas-mobile-v6" href="css/movil.css"><link rel="stylesheet" id="atlas-v62-print-fill" href="css/impresion-correctivo.css">
+<meta name="theme-color" content="#0B1F33"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" id="atlas-mobile-v6" href="css/movil.css?v=08"><link rel="stylesheet" id="atlas-v62-print-fill" href="css/impresion-correctivo.css">
 <link rel="stylesheet" id="atlas-v63-report-polish" href="css/reportes.css">
 <link rel="stylesheet" id="atlas-invima-style" href="css/invima.css"><link rel="stylesheet" href="css/cronograma.css"><link rel="stylesheet" href="css/estados-cronograma.css"></head>
 <body class="login-locked">
@@ -130,6 +131,7 @@ Se conservan los reportes históricos y los archivos XLSX originales de referenc
       <div class="dashboard bm-dash-stats" id="dashboardStats">
         <div class="stat"><div class="bm-stat-symbol">▤</div><div class="n" id="statTotal">0</div><div class="t">Reportes totales</div></div>
         <div class="stat"><div class="bm-stat-symbol">✚</div><div class="n" id="statCorrectivos">0</div><div class="t">Correctivos</div></div>
+        <div class="stat"><div class="bm-stat-symbol">⚙</div><div class="n" id="statInstalaciones">0</div><div class="t">Instalaciones</div></div>
         <div class="stat"><div class="bm-stat-symbol">✓</div><div class="n" id="statPreventivos">0</div><div class="t">Preventivos</div></div>
         <div class="stat"><div class="bm-stat-symbol">↗</div><div class="n" id="statEnviados">0</div><div class="t">Enviados</div></div>
       </div>
@@ -151,7 +153,7 @@ Se conservan los reportes históricos y los archivos XLSX originales de referenc
       <div class="bm-dash-section-title bm-dash-list-title">Todos los reportes <span class="bm-dash-title-note">Busca por cliente, equipo o serie</span></div>
       <div class="toolbar">
         <div class="searchbox"><span>⌕</span><input id="reportSearch" type="search" placeholder="Buscar cliente, equipo, serie o reporte…"></div>
-        <select id="reportFilter" class="filter-select"><option value="todos">Todos</option><option value="correctivo">Correctivos</option><option value="preventivo">Preventivos</option><option value="guardado">Guardados</option><option value="enviado">Enviados</option></select>
+        <select id="reportFilter" class="filter-select"><option value="todos">Todos</option><option value="correctivo">Correctivos</option><option value="preventivo">Preventivos</option><option value="instalacion">Instalaciones</option><option value="guardado">Guardados</option><option value="enviado">Enviados</option></select>
       </div>
       <div id="loadingNote">Cargando reportes…</div>
       <div id="reportesList"></div>
@@ -173,10 +175,11 @@ Se conservan los reportes históricos y los archivos XLSX originales de referenc
 
       <div class="divider"></div>
 
-      <div class="section-label">Tipo de mantenimiento</div>
+      <div class="section-label">Tipo de servicio</div>
       <div class="radio-group" id="tipoMantenimientoGroup">
         <label class="radio-option checked"><input type="radio" name="tipoMant" value="correctivo" checked> Correctivo</label>
         <label class="radio-option"><input type="radio" name="tipoMant" value="preventivo"> Preventivo</label>
+        <label class="radio-option"><input type="radio" name="tipoMant" value="instalacion"> Instalación</label>
       </div>
 
       <div class="section-label">Datos del servicio</div>
@@ -418,8 +421,8 @@ Se conservan los reportes históricos y los archivos XLSX originales de referenc
 
 <script id="bm-rut-script" src="js/rut.js"></script>
 
-<script src="js/aplicacion.js"></script>
+<script src="js/aplicacion.js?v=08"></script>
 <script src="js/archivos-originales.js"></script>
-<script id="atlas-mobile-v6-script" src="js/movil.js"></script><script id="atlas-invima-script" src="js/invima.js"></script>
+<script id="atlas-mobile-v6-script" src="js/movil.js?v=08"></script><script id="atlas-invima-script" src="js/invima.js"></script>
 <script src="js/backup.js"></script>
 </body></html>

@@ -330,6 +330,7 @@
       radio.closest('.radio-option').classList.add('checked');
     });
   });
+  function atlasServiceLabel(type){return ({preventivo:'Preventivo',correctivo:'Correctivo',instalacion:'Instalación'})[type]||'Sin tipo registrado';}
   function getTipoMantenimiento(){
     const checked = document.querySelector('#tipoMantenimientoGroup input[name="tipoMant"]:checked');
     return checked ? checked.value : 'correctivo';
@@ -479,7 +480,7 @@
     const valid=d&&!Number.isNaN(d.getTime());
     const date=valid?new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',day:'2-digit',month:'2-digit',year:'numeric'}).format(d):'Fecha no registrada';
     const time=valid?new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',hour:'2-digit',minute:'2-digit',hour12:true}).format(d):'Hora no registrada';
-    return `<div class="atlas-order-footer" style="box-sizing:border-box;margin-top:1.5mm;padding-top:1mm;border-top:1px solid #b8c4ce;font-family:Arial,Helvetica,sans-serif;font-size:8px;line-height:1.3;color:#526272;text-align:center;break-inside:avoid;page-break-inside:avoid;overflow-wrap:anywhere">Orden de servicio creada por: ${escapeHtml(actor||'Sin autor registrado')} | ${escapeHtml(date)} - ${escapeHtml(time)}</div>`;
+    return `<div class="atlas-order-footer" style="box-sizing:border-box;margin-top:1.5mm;padding-top:1mm;border-top:1px solid #b8c4ce;font-family:Arial,Helvetica,sans-serif;font-size:8px;line-height:1.3;color:#526272;text-align:center;break-inside:avoid;page-break-inside:avoid;overflow-wrap:anywhere">Orden de servicio creada por: ${escapeHtml(actor||'Sin autor registrado')} | Fecha y hora de creación: ${escapeHtml(date)} - ${escapeHtml(time)}</div>`;
   }
   function atlasAuditName(r){return r.audit?.createdBy?.name||'Sin autor registrado';}
   function atlasAuditDate(v){return v?new Date(v).toLocaleString('es-CO'):'—';}
@@ -741,7 +742,7 @@
           <div class="name">${escapeHtml(getClientName(r))}</div>
           <div class="meta">${escapeHtml(r.nombreEquipo||'Equipo sin nombre')} · ${escapeHtml([r.marca,r.modelo].filter(Boolean).join(' '))} ${r.serie? '· Serie '+escapeHtml(r.serie):''}</div>
           <div class="meta">${r.fecha? formatDate(r.fecha):'Sin fecha'} ${r.numero? '· N.º '+escapeHtml(r.numero):''} ${r.photoCount? '· 📷 '+r.photoCount:''}</div>
-          <div class="meta">Creado por: ${escapeHtml(atlasAuditName(r))}</div>
+          <div class="meta">${escapeHtml(atlasServiceLabel(r.tipoMantenimiento))} · Creado por: ${escapeHtml(atlasAuditName(r))}</div>
           ${r.sede? `<div class="meta">📍 ${escapeHtml(r.sede)}</div>`:''}
         </div><span class="tag ${r.estado==='enviado'?'sent':'saved'}">${r.estado==='enviado'?'Enviado':'Guardado'}</span></div>
         <div class="report-actions">
@@ -766,6 +767,7 @@
     const thisMonth=rs.filter(r=>String(r.fecha||'').slice(0,7)===month).length;
     set('statTotal',rs.length);
     set('statCorrectivos',rs.filter(r=>r.tipoMantenimiento==='correctivo').length);
+    set('statInstalaciones',rs.filter(r=>r.tipoMantenimiento==='instalacion').length);
     set('statPreventivos',rs.filter(r=>r.tipoMantenimiento==='preventivo').length);
     set('statEnviados',sent);
     set('bmPendingReports',pending);
@@ -1050,10 +1052,10 @@
           const equipList=await bmEquipments(report.clienteId);
           const eq=equipList.find(x=>x.id===report.equipoId);
           if(eq){
-            const isLatest=!eq.ultimo || report.fecha>=eq.ultimo;
+            const isLatest=report.tipoMantenimiento!=='instalacion'&&(!eq.ultimo || report.fecha>=eq.ultimo);
             if(isLatest)eq.ultimo=report.fecha;
             // Un reporte guardado se refleja como realizado en el año y mes del servicio.
-            if(/^\d{4}-\d{2}-\d{2}$/.test(report.fecha)){
+            if(report.tipoMantenimiento!=='instalacion'&&/^\d{4}-\d{2}-\d{2}$/.test(report.fecha)){
               const yr=report.fecha.slice(0,4),month=Number(report.fecha.slice(5,7));
               const kind=report.tipoMantenimiento==='preventivo'?'P':'C';
               eq.programacion=eq.programacion||{};
@@ -1111,7 +1113,7 @@
     document.getElementById('modalDetalleContent').innerHTML = `
       <h2>${escapeHtml(getClientName(r))}</h2>
       <div class="detail-grid">
-        <div class="detail-item"><div class="k">Tipo</div><div class="v">${r.tipoMantenimiento==='preventivo'?'Preventivo':'Correctivo'}</div></div>
+        <div class="detail-item"><div class="k">Tipo</div><div class="v">${atlasServiceLabel(r.tipoMantenimiento)}</div></div>
         <div class="detail-item"><div class="k">N.º de reporte</div><div class="v">${escapeHtml(r.numero)||'—'}</div></div>
         <div class="detail-item"><div class="k">Fecha</div><div class="v">${r.fecha? formatDate(r.fecha):'—'}</div></div>
         <div class="detail-item"><div class="k">Sede / ubicación</div><div class="v">${escapeHtml(r.sede)||'—'}</div></div>
@@ -1402,7 +1404,7 @@
   }
 
   function atlasFileName(...parts){return parts.map(v=>String(v||'').normalize('NFC').replace(/[\\/:*?"<>|\x00-\x1f]/g,'-').trim().toUpperCase()).filter(Boolean).join(' - ');}
-  function atlasReportName(r,c){const d=String(r?.fecha||'').slice(0,10);return atlasFileName(c?.nombre||r?.clienteNombre||'CLIENTE',r?.tipoMantenimiento==='preventivo'?'REPORTE PREVENTIVO':'REPORTE CORRECTIVO',/^\d{4}-\d{2}-\d{2}$/.test(d)?d.split('-').reverse().join('-'):d);}
+  function atlasReportName(r,c){const d=String(r?.fecha||'').slice(0,10);return atlasFileName(c?.nombre||r?.clienteNombre||'CLIENTE',r?.tipoMantenimiento==='instalacion'?'INSTALACIÓN':r?.tipoMantenimiento==='preventivo'?'REPORTE PREVENTIVO':'REPORTE CORRECTIVO',/^\d{4}-\d{2}-\d{2}$/.test(d)?d.split('-').reverse().join('-'):d);}
   function atlasShareControls(win,name,selector,landscape=''){
     if(!win)return;
     const install=()=>{
@@ -1410,7 +1412,7 @@
       const status=doc.createElement('span');status.textContent='';
       const make=doc.createElement('button');make.textContent='Preparar PDF';const send=doc.createElement('button');send.textContent='Compartir por WhatsApp';send.disabled=true;const down=doc.createElement('button');down.textContent='Descargar PDF';down.disabled=true;
       for(const b of [make,send,down])b.style.cssText='border:1px solid #087e89;border-radius:6px;background:white;color:#174774;padding:9px 12px;font-weight:bold';
-      const print=doc.createElement('button');print.textContent='Imprimir en PDF';print.style.cssText=make.style.cssText;print.onclick=()=>win.print();bar.append(print,down,send,status,make);for(const old of doc.querySelectorAll('.bm-mb-print-controls,.print-actions,.atlas-print-fallback,.actions'))old.style.display='none';doc.body.prepend(bar);const style=doc.createElement('style');style.textContent='@media print{.atlas-pdf-controls{display:none!important}}';doc.head.append(style);
+      const print=doc.createElement('button');print.textContent='Abrir PDF para imprimir';print.style.cssText=make.style.cssText;print.disabled=true;print.onclick=()=>{if(!file)return;const url=win.URL.createObjectURL(file);const a=doc.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';doc.body.append(a);a.click();a.remove();setTimeout(()=>win.URL.revokeObjectURL(url),120000);};bar.append(print,down,send,status,make);for(const old of doc.querySelectorAll('.bm-mb-print-controls,.print-actions,.atlas-print-fallback,.actions'))old.style.display='none';doc.body.prepend(bar);const style=doc.createElement('style');style.textContent='@media print{.atlas-pdf-controls{display:none!important}}';doc.head.append(style);
       let file=null;
       function load(src){return new Promise((resolve,reject)=>{const el=doc.createElement('script');let timer=setTimeout(()=>{el.remove();reject(new Error('No se pudo cargar la herramienta PDF'));},12000);el.src=src;el.onload=()=>{clearTimeout(timer);resolve()};el.onerror=()=>{clearTimeout(timer);reject(new Error('No se pudo cargar la herramienta PDF'))};doc.head.append(el);});}
       function download(){if(!file)return;const a=doc.createElement('a');const url=win.URL.createObjectURL(file);a.href=url;a.download=file.name;doc.body.append(a);a.click();a.remove();setTimeout(()=>win.URL.revokeObjectURL(url),60000);}
@@ -1435,6 +1437,8 @@
             el.style.setProperty('box-shadow','none','important');
             el.style.setProperty('overflow','visible','important');
             el.style.setProperty('margin','0','important');
+            if(el.classList.contains('bm-corrective-document')){el.style.setProperty('min-height','272mm','important');el.style.setProperty('display','flex','important');el.style.setProperty('flex-direction','column','important');}
+            if(el.classList.contains('bm-mb-page'))el.style.setProperty('height','auto','important');
             const height=Math.ceil(Math.max(el.scrollHeight,el.offsetHeight));
             canvas=await win.html2canvas(el,{scale:Math.min(2,Math.sqrt(12000000/(widthPx*height))),backgroundColor:'#ffffff',useCORS:true,windowWidth:Math.max(1200,widthPx+40),windowHeight:Math.max(1200,height+40),height,width:widthPx,scrollX:0,scrollY:0,onclone(cloned){cloned.documentElement.style.setProperty('min-width',widthPx+'px','important');cloned.body.style.setProperty('min-width',widthPx+'px','important');}});
           }finally{
@@ -1447,7 +1451,7 @@
           pdf.addImage(canvas.toDataURL('image/jpeg',0.95),'JPEG',(pw-w)/2,margin,w,h);
 
         }
-        file=new win.File([pdf.output('blob')],name+'.pdf',{type:'application/pdf'});send.disabled=false;down.disabled=false;status.textContent='PDF listo. Selecciona WhatsApp en el menú de compartir.';
+        file=new win.File([pdf.output('blob')],name+'.pdf',{type:'application/pdf'});send.disabled=false;down.disabled=false;print.disabled=false;status.textContent='PDF listo. Selecciona WhatsApp en el menú de compartir.';
       }catch(e){status.textContent='No se pudo generar el PDF automáticamente. Usa Imprimir / Guardar PDF. '+e.message;}finally{make.disabled=false;}};
       down.onclick=download;
       send.onclick=async()=>{if(!file)return;try{if(win.navigator.canShare?.({files:[file]})){await win.navigator.share({files:[file],title:name});}else{download();status.textContent='PDF descargado. Adjúntalo en Gmail, WhatsApp u otra aplicación.';}}catch(e){if(e.name!=='AbortError'){download();status.textContent='PDF descargado. Adjúntalo en WhatsApp.';}}};
@@ -1525,7 +1529,7 @@
   function reportToText(r){
     const client = getClientForReport(r);
     const rep = (r.repuestos||[]).map(x=>`- ${x.codigo?x.codigo+' · ':''}${x.repuesto} (${x.cantidad||'1'})`).join('\n') || '—';
-    return `REPORTE ${r.tipoMantenimiento==='preventivo'?'PREVENTIVO':'CORRECTIVO'} — MB Equipos Biomédicos
+    return `REPORTE ${atlasServiceLabel(r.tipoMantenimiento).toUpperCase()} — MB Equipos Biomédicos
 N.º de reporte: ${r.numero||'—'}
 Cliente: ${getClientName(r)}
 Dirección: ${client? (client.direccion||'—'):'—'}   Ciudad: ${client? (client.ciudad||'—'):'—'}
@@ -1563,7 +1567,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
         win.document.open();win.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${bmE(name)}</title>${bmMBPrintCss()}</head><body class="bm-mb-print-document"><div class="bm-mb-print-controls"><button onclick="window.print()">Imprimir / Guardar PDF</button></div>${body}</body></html>`);win.document.close();atlasShareControls(win,name,'.bm-mb-page');
       }else{
         const css=[...document.querySelectorAll('style,link[rel="stylesheet"]')].map(x=>x.tagName==='LINK'?'<link rel="stylesheet" href="'+escapeHtml(x.href)+'">':x.outerHTML).join('');
-        win.document.open();win.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${bmE(name)}</title>${css}<style>body{background:white!important;display:block!important;overflow:visible!important}#printArea{display:block!important;position:static!important;width:194mm!important;margin:auto!important}.officialdoc,.photo-sheet{display:block;max-width:none!important} .atlas-print-fallback{padding:10px;text-align:center}@media print{.atlas-print-fallback{display:none!important}}</style></head><body><div id="printArea">${buildOfficialDocHtml(r,client,photos)}</div><div class="atlas-print-fallback"><button onclick="window.print()">Imprimir / Guardar PDF</button></div></body></html>`);win.document.close();atlasShareControls(win,name,'.bm-corrective-document,.photo-sheet');
+        win.document.open();win.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${bmE(name)}</title>${css}<style>body{background:white!important;display:block!important;overflow:visible!important}#printArea{display:block!important;position:static!important;width:194mm!important;margin:auto!important}.officialdoc,.photo-sheet{max-width:none!important;box-sizing:border-box}.officialdoc{display:flex!important;flex-direction:column;min-height:272mm}.officialdoc table{flex:0 0 auto;table-layout:fixed}.officialdoc td,.officialdoc th{font-size:10.5px!important;line-height:1.22!important;padding:1.5mm 1.4mm!important;overflow-wrap:anywhere}.officialdoc .section-body{white-space:pre-wrap;text-align:left!important;padding:2mm!important;min-height:0}.officialdoc .sig-img{max-height:14mm!important}.officialdoc .brand-cell img{max-height:14mm!important;max-width:48mm!important}.photo-sheet{display:flex!important;flex-direction:column} .atlas-print-fallback{padding:10px;text-align:center}@media print{.atlas-print-fallback{display:none!important}}</style></head><body><div id="printArea">${buildOfficialDocHtml(r,client,photos)}</div><div class="atlas-print-fallback"><button onclick="window.print()">Imprimir / Guardar PDF</button></div></body></html>`);win.document.close();atlasShareControls(win,name,'.bm-corrective-document,.photo-sheet');
       }
     }catch(e){win.close();toast('No se pudo preparar el reporte: '+e.message);}
   }
@@ -1584,6 +1588,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     const checklistPrint=r.tipoMantenimiento==='preventivo'?`<div class="bm-preventive-checklist"><table class="bm-checklist-print"><thead><tr><th colspan="6" class="bm-checklist-heading">LISTA DE CHEQUEO PREVENTIVO · ${escapeHtml(checklist?.formCode||'GT-FO-008 V00')}</th></tr><tr><th style="width:16%">PARTE</th><th style="width:15%">ACTIVIDAD</th><th>COMPONENTE / VERIFICACIÓN</th><th style="width:6%">PASÓ</th><th style="width:6%">FALLÓ</th><th style="width:6%">N/A</th></tr></thead><tbody>${checklistRows||'<tr><td colspan="6">Este servicio anterior no tiene resultados de checklist registrados. Debe completarse en BIO-MIND.</td></tr>'}${measureRows?'<tr><th colspan="6">MEDICIONES</th></tr>'+measureRows:''}</tbody></table></div>`:'';
     return `
     <div class="officialdoc bm-corrective-document">
+      ${r.tipoMantenimiento==='instalacion'?'<div style="text-align:center;font-weight:bold;font-size:12px;padding:6px">REPORTE TÉCNICO DE INSTALACIÓN</div>':''}
       <table>
         <tr>
           <td class="brand-cell">
@@ -1625,7 +1630,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
           <td class="lbl">ESTADO EQUIPO</td><td>${escapeHtml((r.estadoEquipo||'').replaceAll('_',' '))||'—'}</td>
         </tr>
         <tr>
-          <td class="lbl">MANT. CORRECTIVO</td><td class="check-cell">${r.tipoMantenimiento==='preventivo'?'':'X'}</td>
+          <td class="lbl">${r.tipoMantenimiento==='instalacion'?'INSTALACIÓN':'MANT. CORRECTIVO'}</td><td class="check-cell">${r.tipoMantenimiento==='preventivo'?'':'X'}</td>
           <td class="lbl">MANT. PREVENTIVO</td><td class="check-cell">${r.tipoMantenimiento==='preventivo'?'X':''}</td>
         </tr>
         <tr>
@@ -1700,28 +1705,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
   }
   window.addEventListener('beforeprint',bmFitPreventivePrint);
 
-  document.getElementById('shareImprimir').addEventListener('click', async ()=>{
-    const r = state.reports.find(x=>x.id===state.currentDetailId);
-    if(!r) return;
-    document.getElementById('modalEnviar').classList.remove('show');
-    const client = state.clients.find(c=>c.id===r.clienteId);
-    const photos = await loadPhotosForReport(r.id);
-    if(r.tipoMantenimiento==='preventivo'){bmMBPrintPreventive([{record:r,client,photos}]);return;}
-    document.title=atlasReportName(r,client);
-    document.getElementById('printArea').innerHTML = buildOfficialDocHtml(r, client, photos);
-    setTimeout(()=>{
-      const doc=document.querySelector('#printArea .bm-corrective-document');
-      if(doc){
-        doc.style.setProperty('--bm-doc-scale','1');
-        const h=doc.getBoundingClientRect().height;
-        const usable= (297-16)*96/25.4;
-        if(h>usable && h/usable<1.17){doc.style.setProperty('--bm-doc-scale',String(Math.max(.85,usable/h*.985)));}
-      }
-      // Abre la vista de impresión con el reporte oficial ya maquetado.
-      // Desde allí se puede seleccionar "Guardar como PDF" y conservar el formato completo.
-      window.print();
-    }, 350);
-  });
+  document.getElementById('shareImprimir').addEventListener('click',atlasShareReport);
 
 
   // ------------------ FICHA INTEGRAL POR CLIENTE (BIO-MIND) ------------------
@@ -1905,7 +1889,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     }
     if(bmTab==='cronograma'){await bmRenderERPPlanning('2026');return;}
     if(bmTab==='reportes'){
-      section.innerHTML=`<div class="bm-panel"><h3>Reportes técnicos · ${bmE(c.nombre)}</h3><div class="bm-actions"><button class="bm-btn" data-bm-action="new-service">+ Nuevo servicio</button></div>${reports.length?`<div class="bm-tablewrap"><table class="bm-table"><thead><tr><th>Fecha</th><th>Reporte</th><th>Tipo</th><th>Equipo</th><th>Marca / Modelo</th><th>Serie</th><th>Creado por</th><th>Acción</th></tr></thead><tbody>${reports.map(r=>`<tr><td>${bmE(r.fecha)}</td><td>${bmE(r.numero||'—')}</td><td>${bmE(r.tipoMantenimiento)}</td><td>${bmE(r.nombreEquipo)}</td><td>${bmE(r.marca)} ${bmE(r.modelo)}</td><td>${bmE(r.serie||'N/A')}</td><td>${bmE(atlasAuditName(r))}</td><td><button type="button" class="bm-btn secondary" data-bm-open-report="${bmE(r.id)}" style="white-space:nowrap">Ver reporte</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="bm-empty">Aún no hay reportes guardados para este cliente. Los archivos de Excel de Sparza no se han convertido en reportes internos.</div>'}</div>`;return;
+      section.innerHTML=`<div class="bm-panel"><h3>Reportes técnicos · ${bmE(c.nombre)}</h3><div class="bm-actions"><button class="bm-btn" data-bm-action="new-service">+ Nuevo servicio</button></div>${reports.length?`<div class="bm-tablewrap"><table class="bm-table"><thead><tr><th>Fecha</th><th>Reporte</th><th>Tipo</th><th>Equipo</th><th>Marca / Modelo</th><th>Serie</th><th>Creado por</th><th>Acción</th></tr></thead><tbody>${reports.map(r=>`<tr><td>${bmE(r.fecha)}</td><td>${bmE(r.numero||'—')}</td><td>${bmE(atlasServiceLabel(r.tipoMantenimiento))}</td><td>${bmE(r.nombreEquipo)}</td><td>${bmE(r.marca)} ${bmE(r.modelo)}</td><td>${bmE(r.serie||'N/A')}</td><td>${bmE(atlasAuditName(r))}</td><td><button type="button" class="bm-btn secondary" data-bm-open-report="${bmE(r.id)}" style="white-space:nowrap">Ver reporte</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="bm-empty">Aún no hay reportes guardados para este cliente. Los archivos de Excel de Sparza no se han convertido en reportes internos.</div>'}</div>`;return;
     }
   }
   function bmRenderEquipTable(equipments,q,hojas){equipments=bmOrderedEquipments(equipments);const holder=document.getElementById('bmEquipmentList');if(!holder)return;const filtered=equipments.filter(e=>[e.nombre,e.marca,e.modelo,e.serie,e.codigo].join(' ').toLowerCase().includes(q.toLowerCase()));holder.innerHTML=filtered.length?`<div class="bm-tablewrap"><table class="bm-table"><thead><tr><th>Código</th><th>Equipo</th><th>Marca</th><th>Modelo</th><th>Serie</th><th>INVIMA</th><th>Riesgo</th><th>Acción</th></tr></thead><tbody>${filtered.map(x=>`<tr><td><b>${bmE(x.codigo)}</b></td><td>${bmE(x.nombre)}</td><td>${bmE(x.marca)}</td><td>${bmE(x.modelo)}</td><td>${bmE(x.serie)}</td><td>${bmE(x.invima||'N/R')}</td><td>${bmE(x.riesgo||'—')}</td><td><button class="bm-btn secondary" data-bm-equipment="${bmE(x.id)}">${hojas?'Ver hoja de vida':'Ver / Editar'}</button> <button class="bm-btn secondary" style="color:#a52e35;border-color:#edbfc3" data-bm-delete="${bmE(x.id)}">Eliminar</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="bm-empty">Sin equipos para mostrar. Puedes registrar un equipo o importar Sparza.</div>';}
@@ -1967,7 +1951,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     if(bmEquipmentTab==='general'){
       content=`<div class="bm-fields">${details.map(([k,v])=>`<div class="bm-field"><b>${bmE(k)}</b>${bmE(v||'—')}</div>`).join('')}</div><h4>Especificaciones y documentación</h4><div class="bm-fields">${[['Voltaje',eq.voltaje],['Corriente',eq.corriente],['Potencia',eq.potencia],['Frecuencia',eq.frecuencia],['Presión',eq.presion],['Temperatura',eq.temperatura],['Humedad',eq.humedad],['Alimentación',eq.alimentacion],['Representante',eq.representante],['Manuales',eq.manuales],['Calibración',eq.calibracion],['Accesorios',eq.accesorios],['Recomendaciones',eq.recomendaciones]].map(([k,v])=>`<div class="bm-field"><b>${bmE(k)}</b>${bmE(v||'No registrado')}</div>`).join('')}</div>`;
     }else if(bmEquipmentTab==='historial'){
-      content=`<div class="bm-actions"><button type="button" class="bm-btn" data-bm-action="new-service-equipment" data-eqid="${bmE(eq.id)}">+ Registrar mantenimiento</button></div>${reports.length?`<div class="bm-tablewrap"><table class="bm-table"><thead><tr><th>Fecha</th><th>Tipo</th><th>N.º reporte</th><th>Técnico</th><th>Checklist</th><th>Acción</th></tr></thead><tbody>${reports.map(r=>`<tr><td>${bmDateView(r.fecha)}</td><td>${bmE(r.tipoMantenimiento||'—')}</td><td><b>${bmE(r.numero||'—')}</b></td><td>${bmE(r.tecnico||'—')}</td><td>${r.checklistMB?.checks?.length?`${r.checklistMB.checks.length} actividades`:'—'}</td><td><button type="button" class="bm-btn secondary" data-bm-open-report="${bmE(r.id)}">Ver reporte / PDF</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="bm-empty">Aún no se han creado reportes desde BIO-MIND para este equipo. El historial importado del Excel se conserva por separado.</p>'}${eq.historialOriginal?.length?`<details class="bm-import-history"><summary>Ver registros históricos importados del Excel (${eq.historialOriginal.length})</summary><div class="bm-tablewrap"><table class="bm-table"><thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción / reporte</th></tr></thead><tbody>${eq.historialOriginal.map(h=>`<tr><td>${bmE(h.fecha||h.date||'—')}</td><td>${bmE(h.tipo||'—')}</td><td>${bmE(h.descripcion||h.actividad||h.numero||'—')}</td></tr>`).join('')}</tbody></table></div></details>`:''}`;
+      content=`<div class="bm-actions"><button type="button" class="bm-btn" data-bm-action="new-service-equipment" data-eqid="${bmE(eq.id)}">+ Registrar mantenimiento</button></div>${reports.length?`<div class="bm-tablewrap"><table class="bm-table"><thead><tr><th>Fecha</th><th>Tipo</th><th>N.º reporte</th><th>Técnico</th><th>Checklist</th><th>Acción</th></tr></thead><tbody>${reports.map(r=>`<tr><td>${bmDateView(r.fecha)}</td><td>${bmE(atlasServiceLabel(r.tipoMantenimiento))}</td><td><b>${bmE(r.numero||'—')}</b></td><td>${bmE(r.tecnico||'—')}</td><td>${r.checklistMB?.checks?.length?`${r.checklistMB.checks.length} actividades`:'—'}</td><td><button type="button" class="bm-btn secondary" data-bm-open-report="${bmE(r.id)}">Ver reporte / PDF</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="bm-empty">Aún no se han creado reportes desde BIO-MIND para este equipo. El historial importado del Excel se conserva por separado.</p>'}${eq.historialOriginal?.length?`<details class="bm-import-history"><summary>Ver registros históricos importados del Excel (${eq.historialOriginal.length})</summary><div class="bm-tablewrap"><table class="bm-table"><thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción / reporte</th></tr></thead><tbody>${eq.historialOriginal.map(h=>`<tr><td>${bmE(h.fecha||h.date||'—')}</td><td>${bmE(h.tipo||'—')}</td><td>${bmE(h.descripcion||h.actividad||h.numero||'—')}</td></tr>`).join('')}</tbody></table></div></details>`:''}`;
     }else if(bmEquipmentTab==='hoja'){
       content=`<p class="bm-erp-note">La hoja de vida utiliza los datos actuales de este equipo y el historial de reportes asociados. Los documentos PDF mantienen el formato MB acordado.</p><div class="bm-actions"><button type="button" class="bm-btn" data-bm-print="hoja" data-eqid="${bmE(eq.id)}">Imprimir / Guardar PDF MB</button><button type="button" class="bm-btn secondary" data-bm-edit="${bmE(eq.id)}">Editar datos técnicos</button></div>`;
     }else if(bmEquipmentTab==='cronograma'){
