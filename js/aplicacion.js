@@ -1474,12 +1474,24 @@
 
   function atlasFileName(...parts){return parts.map(v=>String(v||'').normalize('NFC').replace(/[\\/:*?"<>|\x00-\x1f]/g,'-').trim().toUpperCase()).filter(Boolean).join(' - ');}
   function atlasReportName(r,c){const d=String(r?.fecha||'').slice(0,10);return atlasFileName(c?.nombre||r?.clienteNombre||'CLIENTE',r?.tipoMantenimiento==='instalacion'?'INSTALACIÓN':r?.tipoMantenimiento==='preventivo'?'REPORTE PREVENTIVO':'REPORTE CORRECTIVO',/^\d{4}-\d{2}-\d{2}$/.test(d)?d.split('-').reverse().join('-'):d);}
+  async function atlasSaveLocalPdf(blob,filename,win=window){
+    if(!blob||!blob.size)throw Error('PDF vacío');
+    if(typeof win.showSaveFilePicker==='function'){
+      try{
+        const handle=await win.showSaveFilePicker({suggestedName:filename,types:[{description:'Documento PDF',accept:{'application/pdf':['.pdf']}}]});
+        const writer=await handle.createWritable();await writer.write(blob);await writer.close();return 'saved';
+      }catch(e){if(e.name==='AbortError')return 'cancelled';if(e.name!=='SecurityError'&&e.name!=='NotSupportedError')throw e;}
+    }
+    const url=win.URL.createObjectURL(blob),link=win.document.createElement('a');link.href=url;link.download=filename;win.document.body.append(link);link.click();link.remove();setTimeout(()=>win.URL.revokeObjectURL(url),60000);return 'download';
+  }
+  function atlasLocalSaveStatus(result){return result==='saved'?'PDF guardado correctamente.':result==='cancelled'?'Guardado cancelado. Puedes volver a intentarlo.':'Descarga solicitada. Revisa las descargas o Archivos de tu dispositivo.';}
+  window.atlasSaveLocalPdf=atlasSaveLocalPdf;
   function atlasShareControls(win,name,selector,landscape=''){
     if(!win)return;
     const install=()=>{
       const doc=win.document;if(doc.querySelector('.atlas-pdf-controls'))return;doc.title=name;const bar=doc.createElement('div');bar.className='atlas-pdf-controls';bar.style.cssText='display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;padding:12px;background:#e9f5f5;font:14px Arial;color:#174774';
       const status=doc.createElement('span');status.textContent='';
-      const make=doc.createElement('button');make.textContent='Preparar PDF';const send=doc.createElement('button');send.textContent='Compartir por WhatsApp';send.disabled=true;const down=doc.createElement('button');down.textContent='Descargar PDF';down.disabled=true;
+      const make=doc.createElement('button');make.textContent='Preparar PDF';const send=doc.createElement('button');send.textContent='Compartir por WhatsApp';send.disabled=true;const down=doc.createElement('button');down.textContent='Guardar en el dispositivo';down.disabled=true;
       for(const b of [make,send,down])b.style.cssText='border:1px solid #087e89;border-radius:6px;background:white;color:#174774;padding:9px 12px;font-weight:bold';
       const print=doc.createElement('button');print.textContent='Abrir PDF para imprimir';print.style.cssText=make.style.cssText;print.disabled=true;print.onclick=()=>{if(!pdfBlob)return;const url=win.URL.createObjectURL(pdfBlob);const a=doc.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';doc.body.append(a);a.click();a.remove();setTimeout(()=>win.URL.revokeObjectURL(url),120000);};bar.append(print,down,send,status,make);for(const old of doc.querySelectorAll('.bm-mb-print-controls,.print-actions,.atlas-print-fallback,.actions'))old.style.display='none';doc.body.prepend(bar);const style=doc.createElement('style');style.textContent='@media print{.atlas-pdf-controls{display:none!important}}';doc.head.append(style);
       let file=null, pdfBlob=null;
@@ -1521,9 +1533,9 @@
           const jpeg=canvas.toDataURL('image/jpeg',0.92);if(!jpeg.startsWith('data:image/jpeg'))throw new Error('No se pudo convertir la página en imagen');pdf.addImage(jpeg,'JPEG',(pw-w)/2,margin,w,h);canvas.width=1;canvas.height=1;
 
         }
-        pdfBlob=pdf.output('blob');if(!pdfBlob.size)throw new Error('PDF vacío');try{file=new win.File([pdfBlob],name+'.pdf',{type:'application/pdf'});}catch(e){file=null;}send.disabled=false;down.disabled=false;print.disabled=false;status.textContent='PDF listo. Selecciona WhatsApp en el menú de compartir.';
+        pdfBlob=pdf.output('blob');if(!pdfBlob.size)throw new Error('PDF vacío');try{file=new win.File([pdfBlob],name+'.pdf',{type:'application/pdf'});}catch(e){file=null;}send.disabled=false;down.disabled=false;print.disabled=false;status.textContent='PDF listo. Elige guardar, compartir o imprimir.';
       }catch(e){status.textContent='No se pudo generar el PDF automáticamente. Usa Imprimir / Guardar PDF. '+e.message;}finally{make.disabled=false;}};
-      down.onclick=download;
+      down.onclick=async()=>{if(!pdfBlob)return;try{status.textContent=atlasLocalSaveStatus(await atlasSaveLocalPdf(pdfBlob,name+'.pdf',win));}catch(e){status.textContent='No se pudo guardar: '+e.message;}};
       send.onclick=async()=>{if(!pdfBlob)return;try{if(file&&win.navigator.canShare?.({files:[file]})){await win.navigator.share({files:[file],title:name});}else{download();status.textContent='PDF descargado. Adjúntalo en Gmail, WhatsApp u otra aplicación.';}}catch(e){if(e.name!=='AbortError'){download();status.textContent='PDF descargado. Adjúntalo en WhatsApp.';}}};
       make.click();
     };if(win.document.readyState==='complete')install();else{win.addEventListener('load',install,{once:true});setTimeout(()=>{if(!win.closed)install();},2500);}
@@ -1630,7 +1642,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     const client=state.clients.find(c=>c.id===r.clienteId),name=atlasReportName(r,client);
     if(document.getElementById('atlasPdfDialog'))return;
     const overlay=document.createElement('div');overlay.id='atlasPdfDialog';overlay.style.cssText='position:fixed;inset:0;z-index:9999;background:#152d40aa;display:flex;align-items:center;justify-content:center;padding:16px';
-    overlay.innerHTML='<div style="background:white;color:#18394d;border-radius:12px;padding:20px;width:min(100%,420px);max-height:90vh;overflow:auto"><h3>Generar PDF</h3><p id="atlasPdfStatus" role="status">Preparando documento…</p><div style="display:grid;gap:10px"><button class="btn btn-primary" id="atlasPdfSave" disabled>Guardar PDF</button><button class="btn btn-secondary" id="atlasPdfClose">Cerrar</button></div></div>';
+    overlay.innerHTML='<div style="background:white;color:#18394d;border-radius:12px;padding:20px;width:min(100%,420px);max-height:90vh;overflow:auto"><h3>Generar PDF</h3><p id="atlasPdfStatus" role="status">Preparando documento…</p><div style="display:grid;gap:10px"><button class="btn btn-primary" id="atlasPdfSave" disabled>Guardar en el dispositivo</button><button class="btn btn-secondary" id="atlasPdfShare" disabled>Compartir PDF</button><button class="btn btn-secondary" id="atlasPdfPrint" disabled>Abrir PDF para imprimir</button><button class="btn btn-secondary" id="atlasPdfClose">Cerrar</button></div></div>';
     document.body.append(overlay);const q=id=>overlay.querySelector('#'+id),status=q('atlasPdfStatus');let url=null,frame=null;
     q('atlasPdfClose').onclick=()=>{overlay.remove();if(url)setTimeout(()=>URL.revokeObjectURL(url),120000);};
     try{
@@ -1703,11 +1715,11 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
       const download=()=>{const link=document.createElement('a');link.href=url;link.download=name+'.pdf';document.body.append(link);link.click();link.remove();};
       const save=async()=>{try{if(file&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:name});}else{download();}}catch(e){if(e.name!=='AbortError')download();}};
       if(!overlay.isConnected){URL.revokeObjectURL(url);return;}
-      q('atlasPdfSave').onclick=save;q('atlasPdfSave').disabled=false;
-      status.textContent='PDF listo · '+totalPages+' página(s).';
-      // Safari puede exigir un nuevo toque para abrir su menú nativo.
-      if(navigator.userActivation?.isActive&&file&&navigator.canShare?.({files:[file]})){await save();}
-      else{download();status.textContent='PDF generado. Si no se abrió la descarga, pulsa Guardar PDF.';}
+      q('atlasPdfSave').onclick=async()=>{try{status.textContent=atlasLocalSaveStatus(await atlasSaveLocalPdf(blob,name+'.pdf'));}catch(e){status.textContent='No se pudo guardar: '+e.message;}};
+      q('atlasPdfShare').onclick=save;
+      q('atlasPdfPrint').onclick=()=>{const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove();};
+      for(const id of ['atlasPdfSave','atlasPdfShare','atlasPdfPrint'])q(id).disabled=false;
+      status.textContent='PDF listo · '+totalPages+' página(s). Elige cómo deseas utilizarlo.';
     }catch(e){status.textContent='No se pudo generar el PDF: '+e.message;}finally{frame?.remove();}
   }
 
