@@ -16,7 +16,7 @@ Se conservan los reportes históricos y los archivos XLSX originales de referenc
 <link rel="stylesheet" id="bm-batch-styles" href="css/preventivos-masivos.css">
 
 <link rel="stylesheet" id="bm-rut-styles" href="css/rut.css">
-<meta name="theme-color" content="#0B1F33"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" id="atlas-mobile-v6" href="css/movil.css?v=10"><link rel="stylesheet" id="atlas-v62-print-fill" href="css/impresion-correctivo.css">
+<meta name="theme-color" content="#0B1F33"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" id="atlas-mobile-v6" href="css/movil.css?v=11"><link rel="stylesheet" id="atlas-v62-print-fill" href="css/impresion-correctivo.css">
 <link rel="stylesheet" id="atlas-v63-report-polish" href="css/reportes.css">
 <link rel="stylesheet" id="atlas-invima-style" href="css/invima.css"><link rel="stylesheet" href="css/cronograma.css"><link rel="stylesheet" href="css/estados-cronograma.css"></head>
 <body class="login-locked">
@@ -278,11 +278,16 @@ Se conservan los reportes históricos y los archivos XLSX originales de referenc
       </div>
 
       <div class="section-label">Fotografías</div>
-      <input type="file" id="f_fotoInput" accept="image/*" multiple style="display:none;">
-      <input type="file" id="f_cameraInput" accept="image/*" capture="environment" style="display:none;">
-      <div class="photo-grid" id="photoGrid">
-        <div class="photo-add" id="btnAddPhoto"><span class="icon">＋</span>Foto</div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0">
+        <label style="position:relative;display:flex;align-items:center;justify-content:center;min-height:54px;border:1px solid #9cbec5;border-radius:8px;background:#eff7f8;color:#174774;text-align:center;padding:10px;font-weight:600;cursor:pointer">Galería / archivos
+          <input type="file" id="f_fotoInput" accept="image/*,.heic,.heif" multiple aria-label="Seleccionar fotos de galería o archivos" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:2;margin:0;">
+        </label>
+        <label style="position:relative;display:flex;align-items:center;justify-content:center;min-height:54px;border:1px solid #9cbec5;border-radius:8px;background:#eff7f8;color:#174774;text-align:center;padding:10px;font-weight:600;cursor:pointer">Tomar foto
+          <input type="file" id="f_cameraInput" accept="image/*" capture="environment" aria-label="Tomar fotografía con la cámara" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:2;margin:0;">
+        </label>
       </div>
+      <p id="atlasPhotoStatus" role="status" aria-live="polite" style="font-size:12px;color:#34576a;margin:6px 0"></p>
+      <div class="photo-grid" id="photoGrid"></div>
       <div class="photo-compressing" id="photoCompressing" style="display:none;">Procesando fotos…</div>
 
       <div class="btn-row" style="margin-top:22px;">
@@ -422,8 +427,8 @@ Se conservan los reportes históricos y los archivos XLSX originales de referenc
 
 <script id="bm-rut-script" src="js/rut.js"></script>
 
-<script src="js/aplicacion.js?v=10"></script>
+<script src="js/aplicacion.js?v=11"></script>
 <script src="js/archivos-originales.js"></script>
-<script id="atlas-mobile-v6-script" src="js/movil.js?v=10"></script><script id="atlas-invima-script" src="js/invima.js"></script>
+<script id="atlas-mobile-v6-script" src="js/movil.js?v=11"></script><script id="atlas-invima-script" src="js/invima.js"></script>
 <script src="js/backup.js"></script>
 </body></html>

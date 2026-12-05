@@ -238,24 +238,33 @@
   }
 
   // ---------- photo handling ----------
-  function compressImage(file, maxWidth, quality){
-    return new Promise((resolve, reject)=>{
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error('No se pudo leer la imagen'));
-      reader.onload = (e)=>{
-        const img = new Image();
-        img.onerror = () => reject(new Error('Imagen inválida'));
-        img.onload = ()=>{
-          let w = img.width, h = img.height;
-          if(Math.max(w,h)>maxWidth){const factor=maxWidth/Math.max(w,h);w=Math.max(1,Math.round(w*factor));h=Math.max(1,Math.round(h*factor));}
-          const canvas = document.createElement('canvas');
-          canvas.width = w; canvas.height = h;
-          try{const ctx = canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);const data=canvas.toDataURL('image/jpeg',quality);if(!data.startsWith('data:image/jpeg'))throw Error('Imagen vacía');resolve(data);}catch(err){reject(err);}
-        };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
-    });
+  async function compressImage(file,maxWidth,quality){
+    if(!file||!file.size)throw new Error('Archivo vacío');
+    const heic=/\.(heic|heif)$/i.test(file.name||'')||/hei[cf]/i.test(file.type||'');
+    const decode=async(blob)=>{
+      const url=URL.createObjectURL(blob),img=new Image();
+      try{
+        await new Promise((resolve,reject)=>{
+          const timer=setTimeout(()=>reject(new Error('Tiempo agotado al abrir la foto')),15000);
+          img.onload=()=>{clearTimeout(timer);resolve();};
+          img.onerror=()=>{clearTimeout(timer);reject(new Error('Formato de imagen no compatible'));};
+          img.src=url;
+        });
+        let w=img.naturalWidth,h=img.naturalHeight;
+        if(!w||!h)throw Error('Imagen vacía');
+        const factor=Math.min(1,maxWidth/Math.max(w,h));w=Math.max(1,Math.round(w*factor));h=Math.max(1,Math.round(h*factor));
+        const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+        const ctx=canvas.getContext('2d');if(!ctx)throw Error('Memoria insuficiente para la foto');
+        ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);
+        const result=canvas.toDataURL('image/jpeg',quality);canvas.width=1;canvas.height=1;
+        if(!result.startsWith('data:image/jpeg'))throw Error('Imagen vacía');
+        return result;
+      }finally{URL.revokeObjectURL(url);}
+    };
+    try{return await decode(file);}catch(e){
+      if(heic)throw new Error('Esta foto HEIC no se puede abrir en este navegador. Selecciona una copia JPG o PNG.');
+      throw e;
+    }
   }
 
   function renderPhotoGrid(){
@@ -263,12 +272,12 @@
     const thumbs = state.pendingPhotos.map((dataUrl, idx)=>`
       <div class="photo-thumb">
         <img src="${dataUrl}" data-idx="${idx}">
-        <button class="remove" data-remove="${idx}">✕</button>
+        <button type="button" class="remove" data-remove="${idx}">✕</button>
       </div>
     `).join('');
-    grid.innerHTML = thumbs + `<button type="button" class="photo-add" id="btnAddPhoto"><span class="icon">＋</span>Galería / archivos</button><button type="button" class="photo-add" id="btnCameraPhoto"><span class="icon">＋</span>Tomar foto</button>`;
-    document.getElementById('btnAddPhoto').addEventListener('click', ()=>document.getElementById('f_fotoInput').click());
-    document.getElementById('btnCameraPhoto').addEventListener('click', ()=>document.getElementById('f_cameraInput').click());
+    grid.innerHTML=thumbs;
+    const status=document.getElementById('atlasPhotoStatus');
+    if(status)status.textContent=state.pendingPhotos.length+' fotografía(s) adjunta(s)';
     grid.querySelectorAll('img[data-idx]').forEach(img=>{
       img.addEventListener('click', ()=>openLightbox(img.src));
     });
@@ -282,29 +291,22 @@
   }
 
   let photosProcessing=false;
-  for(const inputId of ['f_fotoInput','f_cameraInput'])document.getElementById(inputId).addEventListener('change', async (ev)=>{
-    const files = Array.from(ev.target.files || []);
-    if(files.length === 0) return;
-    const note = document.getElementById('photoCompressing');
-    const saveButton = document.getElementById('btnGuardarReporte');
-    photosProcessing=true;
-    saveButton.disabled=true;
-    note.style.display = 'block';
+  const photoInputs=['f_fotoInput','f_cameraInput'].map(id=>document.getElementById(id));
+  for(const input of photoInputs)input.addEventListener('change',async ev=>{
+    const files=Array.from(ev.target.files||[]);
+    if(!files.length||photosProcessing)return;
+    const note=document.getElementById('photoCompressing'),status=document.getElementById('atlasPhotoStatus'),save=document.getElementById('btnGuardarReporte');
+    const errors=[];let added=0;photosProcessing=true;save.disabled=true;photoInputs.forEach(i=>i.disabled=true);note.style.display='block';
     try{
-      for(const file of files){
-        try{
-          const dataUrl = await compressImage(file, 1280, 0.62);
-          state.pendingPhotos.push(dataUrl);
-        }catch(e){
-          toast('No se pudo procesar una foto');
-        }
+      for(let n=0;n<files.length;n++){
+        note.textContent='Procesando foto '+(n+1)+' de '+files.length+'…';
+        try{const data=await compressImage(files[n],1280,.72);state.pendingPhotos.push(data);added++;renderPhotoGrid();}
+        catch(err){errors.push((files[n].name||'Foto')+': '+err.message);}
       }
     }finally{
-      photosProcessing=false;
-      saveButton.disabled=false;
-      note.style.display = 'none';
-      ev.target.value = '';
-      renderPhotoGrid();
+      photosProcessing=false;save.disabled=false;photoInputs.forEach(i=>{i.disabled=false;i.value='';});note.style.display='none';renderPhotoGrid();
+      status.textContent=state.pendingPhotos.length+' fotografía(s) adjunta(s). '+(errors.length?errors.join(' / '):added+' agregada(s) correctamente.');
+      if(errors.length)toast('Algunas fotografías no se pudieron agregar. Revisa el mensaje debajo de Galería.');
     }
   });
 
