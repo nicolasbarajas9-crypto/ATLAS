@@ -485,7 +485,13 @@
     const valid=d&&!Number.isNaN(d.getTime());
     const date=valid?new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',day:'2-digit',month:'2-digit',year:'numeric'}).format(d):'Fecha no registrada';
     const time=valid?new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',hour:'2-digit',minute:'2-digit',hour12:true}).format(d):'Hora no registrada';
-    return `<div class="atlas-order-footer" style="box-sizing:border-box;margin-top:1.5mm;padding-top:1mm;border-top:1px solid #b8c4ce;font-family:Arial,Helvetica,sans-serif;font-size:8px;line-height:1.3;color:#526272;text-align:center;break-inside:avoid;page-break-inside:avoid;overflow-wrap:anywhere">Orden de servicio creada por: ${escapeHtml(actor||'Sin autor registrado')} | Fecha y hora de creación: ${escapeHtml(date)} - ${escapeHtml(time)}</div>`;
+    const label=atlasServiceLabel(r.tipoMantenimiento);
+    return `<div class="atlas-order-footer" style="box-sizing:border-box;margin-top:2mm;border:1px solid #a0adb7;font-family:Arial,Helvetica,sans-serif;color:#21465e;break-inside:avoid;page-break-inside:avoid;overflow-wrap:anywhere;flex-shrink:0">
+      <div style="background:#e7eef3;border-bottom:1px solid #a0adb7;text-align:center;font-size:11px;font-weight:bold;padding:1.5mm">CONTROL DE LA ORDEN DE SERVICIO</div>
+      <div style="padding:1.5mm 2mm;font-size:10px;line-height:1.4">Orden de servicio creada por:<div style="font-size:14px;font-weight:bold;color:#21465e">${escapeHtml(actor||'Sin autor registrado')}</div></div>
+      <table style="width:100%;table-layout:fixed;border-collapse:collapse;margin:0!important"><tr><td style="width:50%;font-size:10px!important;padding:1.2mm 2mm!important"><strong>Fecha de creación</strong><br>${escapeHtml(date)}</td><td style="width:50%;font-size:10px!important;padding:1.2mm 2mm!important"><strong>Hora de creación</strong><br>${escapeHtml(time)}</td></tr><tr><td style="font-size:10px!important;padding:1.2mm 2mm!important"><strong>N.º de orden</strong><br>${escapeHtml(r.numero||'—')}</td><td style="font-size:10px!important;padding:1.2mm 2mm!important"><strong>Tipo de servicio</strong><br>${escapeHtml(label)}</td></tr></table>
+      <div style="font-size:8.5px;text-align:center;padding:1.2mm;line-height:1.25">MB EQUIPOS BIOMÉDICOS S.A.S. · Documento generado mediante ATLAS — BIO-MIND ERP</div>
+    </div>`;
   }
   function atlasAuditName(r){return r.audit?.createdBy?.name||'Sin autor registrado';}
   function atlasAuditDate(v){return v?new Date(v).toLocaleString('es-CO'):'—';}
@@ -1620,7 +1626,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
       const css=preventive?bmMBPrintCss():[...document.querySelectorAll('style,link[rel="stylesheet"]')].map(x=>{if(x.tagName!=='LINK')return x.outerHTML;try{return '<style>'+[...x.sheet.cssRules].map(r=>r.cssText).join('\n')+'</style>';}catch(e){return '<link rel="stylesheet" href="'+escapeHtml(x.href)+'">';}}).join('');
       const body=preventive?((r.checklistMB?.checks?.length||0)>30?bmMBLongPreventivePages(r,client,[]):bmMBPreventivePages(r,client,[])):'<div id="printArea">'+buildOfficialDocHtml(r,client,[])+'</div>';
       frame=document.createElement('iframe');frame.setAttribute('aria-hidden','true');frame.style.cssText='position:fixed;left:-2000px;top:0;width:1000px;height:1400px;border:0;pointer-events:none';document.body.append(frame);
-      const doc=frame.contentDocument;doc.open();doc.write('<!doctype html><html><head><meta charset="utf-8">'+css+'<style>html,body{width:1000px!important;min-width:1000px!important;margin:0!important;background:white!important;display:block!important;overflow:visible!important;-webkit-text-size-adjust:100%}#printArea{display:block!important;position:static!important;width:194mm!important;margin:0!important;visibility:visible!important}#printArea *{visibility:visible!important}.officialdoc,.photo-sheet,.bm-mb-page{width:194mm!important;max-width:none!important;box-sizing:border-box;overflow:visible!important;box-shadow:none!important;margin:0!important}.bm-mb-page{height:auto!important;min-height:270mm}.officialdoc{display:block!important;min-height:270mm}.officialdoc table{table-layout:fixed;width:100%}.officialdoc td,.officialdoc th{font-size:10.5px!important;line-height:1.22!important;padding:1.5mm 1.4mm!important;overflow-wrap:anywhere}.officialdoc .section-body{white-space:pre-wrap;text-align:left!important;padding:2mm!important}.officialdoc .sig-img{max-height:14mm!important}.officialdoc .brand-cell img{max-height:14mm!important;max-width:48mm!important}.photo-sheet{display:flex!important;flex-direction:column}</style></head><body>'+body+'</body></html>');doc.close();
+      const doc=frame.contentDocument;doc.open();doc.write('<!doctype html><html><head><meta charset="utf-8">'+css+'<style>html,body{width:1000px!important;min-width:1000px!important;margin:0!important;background:white!important;display:block!important;overflow:visible!important;-webkit-text-size-adjust:100%}#printArea{display:block!important;position:static!important;width:194mm!important;margin:0!important;visibility:visible!important}#printArea *{visibility:visible!important}.officialdoc,.photo-sheet,.bm-mb-page{width:194mm!important;max-width:none!important;box-sizing:border-box;overflow:visible!important;box-shadow:none!important;margin:0!important}.bm-mb-page{height:auto!important;min-height:270mm}.officialdoc{display:flex!important;flex-direction:column!important;min-height:274mm}.officialdoc>table{flex-shrink:0}.officialdoc>table:has(.section-body){flex:1 0 auto}.officialdoc>table:has(.section-body) .section-body{height:16mm;vertical-align:top}.officialdoc>table:has(.sig-img),.officialdoc>table:has(td.lbl:last-of-type){flex-shrink:0}.officialdoc .atlas-order-footer{margin-top:2mm!important}.officialdoc .atlas-order-footer table{margin:0!important}.officialdoc .atlas-order-footer td{font-size:10px!important}.officialdoc table{table-layout:fixed;width:100%}.officialdoc td,.officialdoc th{font-size:10.5px!important;line-height:1.22!important;padding:1.5mm 1.4mm!important;overflow-wrap:anywhere}.officialdoc .section-body{white-space:pre-wrap;text-align:left!important;padding:2mm!important}.officialdoc .sig-img{max-height:19mm!important;max-width:100%!important;object-fit:contain}.officialdoc .atlas-signature-row td{height:19mm;vertical-align:middle}.officialdoc .brand-cell img{max-height:14mm!important;max-width:48mm!important}.photo-sheet{display:flex!important;flex-direction:column}</style></head><body>'+body+'</body></html>');doc.close();
       await Promise.all([...doc.images].map(im=>new Promise(resolve=>{if(im.complete)return resolve();const timer=setTimeout(resolve,10000);im.addEventListener('load',()=>{clearTimeout(timer);resolve();},{once:true});im.addEventListener('error',()=>{clearTimeout(timer);resolve();},{once:true});})));
       await new Promise(resolve=>setTimeout(resolve,200));
       // Use fixed PDF coordinates for evidence pages, not responsive HTML or CSS grid.
@@ -1631,11 +1637,22 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
       const photoPages=Math.ceil(photos.length/6),totalPages=pages.length+photoPages;
       for(let i=0;i<pages.length;i++){
         status.textContent='Generando página '+(i+1)+' de '+totalPages+'…';
-        const el=pages[i];const width=Math.ceil(el.offsetWidth),height=Math.ceil(Math.max(el.offsetHeight,el.scrollHeight));
+        const el=pages[i];
+        if(el.classList.contains('bm-corrective-document')){
+          el.style.setProperty('display','block','important');
+          el.style.setProperty('min-height','0','important');
+          const fields=[...el.querySelectorAll('.section-body')];
+          const target=274*96/25.4;
+          const available=target-el.offsetHeight;
+          if(available>0&&fields.length){
+            for(const field of fields){const base=field.getBoundingClientRect().height;field.style.setProperty('height',Math.floor(base+available/fields.length)+'px','important');}
+          }
+        }
+        const width=Math.ceil(el.offsetWidth),height=Math.ceil(Math.max(el.offsetHeight,el.scrollHeight));
         if(!width||!height)throw Error('Página sin dimensiones');
         const canvas=await window.html2canvas(el,{scale:Math.min(1.5,Math.sqrt(2500000/(width*height))),width,height,windowWidth:1000,windowHeight:Math.max(1400,height+20),backgroundColor:'#fff',useCORS:true,scrollX:0,scrollY:0});
         const jpeg=canvas.toDataURL('image/jpeg',.92);if(!jpeg.startsWith('data:image/jpeg'))throw Error('Página vacía');
-        if(i)pdf.addPage();const ratio=Math.min(194/canvas.width,281/canvas.height);
+        if(i)pdf.addPage();const ratio=Math.min(194/canvas.width,274/canvas.height);
         pdf.addImage(jpeg,'JPEG',(210-canvas.width*ratio)/2,8,canvas.width*ratio,canvas.height*ratio);canvas.width=1;canvas.height=1;
       }
       // Preventive templates may contain inline evidence; remove those from the main
@@ -1666,6 +1683,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
         pdf.setFont('helvetica','normal');pdf.setFontSize(8);pdf.setTextColor(82,98,114);
         pdf.text('Registro fotográfico · '+(p+1)+' de '+photoPages,202,287,{align:'right'});
       }
+      for(let n=1;n<=totalPages;n++){pdf.setPage(n);pdf.setFont('helvetica','normal');pdf.setFontSize(8);pdf.setTextColor(82,98,114);pdf.text('Página '+n+' de '+totalPages,105,291,{align:'center'});}
       const blob=pdf.output('blob');if(!blob.size)throw Error('PDF vacío');url=URL.createObjectURL(blob);let file;try{file=new File([blob],name+'.pdf',{type:'application/pdf'});}catch(e){}
       const download=()=>{const link=document.createElement('a');link.href=url;link.download=name+'.pdf';document.body.append(link);link.click();link.remove();};
       const save=async()=>{try{if(file&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:name});}else{download();}}catch(e){if(e.name!=='AbortError')download();}};
@@ -1774,7 +1792,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
           <td class="lbl">NOMBRE CLIENTE</td>
           <td>${escapeHtml(client_.nombre)||'—'}</td>
         </tr>
-        <tr>
+        <tr class="atlas-signature-row">
           <td class="lbl">FIRMA</td>
           <td>${r.firmaTecnico? `<img class="sig-img" src="${r.firmaTecnico}">` : ''}</td>
           <td class="lbl">FIRMA</td>
