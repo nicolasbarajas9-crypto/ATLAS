@@ -222,7 +222,7 @@
   if(btnConfirmarLogout) btnConfirmarLogout.addEventListener('click',function(e){ e.preventDefault(); cerrarSesion(); });
 
 (function(){
-  const state = { clients: [], reports: [], selectedClientId: null, currentDetailId: null, pendingPhotos: [], editingClientId: null };
+  const state = { clients: [], reports: [], selectedClientId: null, currentDetailId: null, pendingPhotos: [], editingClientId: null, editingReport: null };
 
   function toast(msg){
     const t = document.getElementById('toast');
@@ -437,6 +437,7 @@
         ctx.clearRect(0, 0, rect.width, rect.height);
         hasDrawn = false;
       },
+      async restore(data){this.clear();if(!data)return;resize();const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=data;});const rect=canvas.getBoundingClientRect();ctx.drawImage(img,0,0,rect.width,rect.height);hasDrawn=true;},
       isEmpty(){ return !hasDrawn; },
       toDataUrl(){ return hasDrawn ? canvas.toDataURL('image/png') : null; }
     };
@@ -655,6 +656,7 @@
   }
   let numeroPreviewVersion=0;
   async function refreshReportNumberPreview(){
+    if(state.editingReport){document.getElementById('f_numero').value=state.editingReport.numero;return;}
     const version=++numeroPreviewVersion;
     const client=state.clients.find(c=>c.id===state.selectedClientId);
     const date=document.getElementById('f_fecha').value;
@@ -972,13 +974,16 @@
       const unanswered=[...document.querySelectorAll('#bmChecklistBody .bm-check-result')].filter(x=>!x.value);
       if(unanswered.length){toast('Completa el estado PASÓ, FALLÓ o N/A en todas las actividades del checklist.');unanswered[0].focus();return;}
     }
-    const numeroReporte = await nextReportNumber(client,fecha);
+    const original=state.editingReport;
+    if(original&&(original.clienteId!==state.selectedClientId||String(original.equipoId||'')!==String(document.getElementById('bmPickEquipment')?.value||'')||original.fecha!==fecha||original.tipoMantenimiento!==getTipoMantenimiento())){toast('Por ahora la edición conserva cliente, equipo vinculado, fecha y tipo para proteger el cronograma.');return;}
+    const numeroReporte = original?original.numero:await nextReportNumber(client,fecha);
     if(!numeroReporte){toast('No se pudo generar el número de reporte.');return;}
-    if(state.reports.some(r=>(r.numero||'').trim().toLowerCase()===numeroReporte.toLowerCase())){
+    if(state.reports.some(r=>r.id!==original?.id&&(r.numero||'').trim().toLowerCase()===numeroReporte.toLowerCase())){
       toast('Ese número de reporte ya existe. Escribe uno diferente.');return;
     }
     const report = {
-      id: uid(),
+      ...(original||{}),
+      id: original?.id||uid(),
       clienteId: state.selectedClientId,
       equipoId: document.getElementById('bmPickEquipment')?.value || '',
       clienteNombre: client ? client.nombre : '',
@@ -1008,15 +1013,17 @@
       firmaCliente: signaturePads.sigCliente.toDataUrl(),
       estado: 'guardado',
       photoCount: state.pendingPhotos.length,
-      createdAt: Date.now()
+      createdAt: original?.createdAt||Date.now()
     };
     const btn = document.getElementById('btnGuardarReporte');
     btn.disabled = true; btn.textContent = 'Guardando…';
 
     let photosOk = true;
     const storedPhotoKeys=[];
+    const oldPhotoKeys=original?await photoKeys('photo:'+report.id+':'):[];
+    const photoRevision=original?'rev-'+uid()+':':'';
     for(const photo of state.pendingPhotos){
-      const key='photo:'+report.id+':'+storedPhotoKeys.length;
+      const key='photo:'+report.id+':'+photoRevision+storedPhotoKeys.length;
       if(await photoSet(key,photo)) storedPhotoKeys.push(key);
       else photosOk=false;
     }
@@ -1028,9 +1035,10 @@
       return;
     }
     report.photoCount=storedPhotoKeys.length;
+    report.photoKeys=storedPhotoKeys;
     // Reservamos el consecutivo antes de guardar el reporte para no reutilizarlo.
     const prefix=reportPrefix(client,fecha);
-    const counterSaved=await storeSet('consecutivo:'+prefix,Number(numeroReporte.slice(prefix.length)));
+    const counterSaved=original||await storeSet('consecutivo:'+prefix,Number(numeroReporte.slice(prefix.length)));
     if(!counterSaved){
       for(const key of storedPhotoKeys) await photoDelete(key);
       btn.disabled=false;btn.textContent='Guardar reporte';
@@ -1042,6 +1050,8 @@
     catch(e){ console.error('Error guardando reporte', e); ok = false; }
     btn.disabled = false; btn.textContent = 'Guardar reporte';
     if(ok){
+      for(const key of oldPhotoKeys)await photoDelete(key);
+      state.editingReport=null;document.getElementById('btnCancelarEdicionReporte').hidden=true;
       // Actualiza historial y última fecha del equipo vinculado, incluso si su serie es N/A.
       if(report.equipoId){
         try{
@@ -1079,7 +1089,7 @@
       renderPhotoGrid();
       await loadReports();
       renderClientPicker();
-      toast('Reporte guardado');
+      toast(original?'Cambios guardados':'Reporte guardado');
       document.querySelector('.tab[data-view="reportes"]').click();
     }else{
       for(const key of storedPhotoKeys) await photoDelete(key);
@@ -1092,7 +1102,8 @@
 
   async function loadPhotosForReport(reportId){
     const prefix='photo:'+reportId+':';
-    const keys = await photoKeys(prefix);
+    const record=state.reports.find(r=>r.id===reportId);
+    const keys = Array.isArray(record?.photoKeys)?[...record.photoKeys]:await photoKeys(prefix);
     keys.sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}));
     const photos=[];
     for(const k of keys){
@@ -1101,6 +1112,38 @@
     }
     return photos;
   }
+
+  async function atlasEditReport(r){
+    if(photosProcessing)return;
+    if(!confirm('¿Abrir este reporte para editar? Se reemplazará el borrador actual del formulario.'))return;
+    try{
+      const photos=await loadPhotosForReport(r.id);
+      if(photos.length<(r.photoCount||0))throw Error('No se pudieron recuperar todas las fotografías originales');
+      state.editingReport=r;state.selectedClientId=r.clienteId;
+      modalDetalle.classList.remove('show');
+      document.querySelector('.tab[data-view="nuevo"]').click();
+      await bmRefreshNewServiceEquipment();
+      const picker=document.getElementById('bmPickEquipment');if(picker){if(r.equipoId&&!Array.from(picker.options).some(o=>o.value===r.equipoId))picker.add(new Option('Equipo original',r.equipoId));picker.value=r.equipoId||'';}
+      for(const k of ['fecha','numero','sede','estadoEquipo','nombreEquipo','marca','modelo','serie','diagnostico','trabajo','observaciones','tecnico','tecnicoTelefono','horaEntrada','horaSalida']){const el=document.getElementById('f_'+k);if(el)el.value=r[k]|| (k==='estadoEquipo'?'operativo':'');}
+      for(const [key,prefix] of [['voltajeEntrada','ve'],['poloATierra','pt'],['voltajeFuente','vf']])for(let i=0;i<3;i++)document.getElementById('m_'+prefix+(i+1)).value=r.mediciones?.[key]?.[i]||'';
+      setTipoMantenimiento(r.tipoMantenimiento||'correctivo');bmDraftChecklistKey='';bmRefreshChecklist();
+      if(r.checklistMB){const sel=document.getElementById('bmChecklistTemplate');if(sel&&Array.from(sel.options).some(o=>o.value===r.checklistMB.template)){sel.value=r.checklistMB.template;bmRenderChecks();document.querySelectorAll('#bmChecklistBody .bm-check-result').forEach((e,i)=>e.value=r.checklistMB.checks?.[i]?.result||'');document.querySelectorAll('#bmChecklistBody .bm-measure').forEach((e,i)=>e.value=r.checklistMB.measurements?.[i]?.value||'');}}
+      document.getElementById('repuestosBody').innerHTML='';for(const p of r.repuestos||[])addRepuestoRow(p.codigo,p.repuesto,p.cantidad);if(!r.repuestos?.length)addRepuestoRow();
+      state.pendingPhotos=photos;renderPhotoGrid();
+      await Promise.all([signaturePads.sigTecnico.restore(r.firmaTecnico),signaturePads.sigCliente.restore(r.firmaCliente)]);
+      document.getElementById('btnGuardarReporte').textContent='Guardar cambios';
+      document.getElementById('btnCancelarEdicionReporte').hidden=false;
+      document.getElementById('f_numero').value=r.numero;
+      toast('Editando reporte '+r.numero);
+    }catch(e){toast('No se pudo abrir la edición: '+e.message);}
+  }
+  document.getElementById('btnCancelarEdicionReporte').addEventListener('click',()=>{
+    if(!confirm('¿Descartar los cambios sin guardar?'))return;
+    state.editingReport=null;state.selectedClientId=null;state.pendingPhotos=[];
+    for(const id of ['f_numero','f_sede','f_nombreEquipo','f_marca','f_modelo','f_serie','f_diagnostico','f_trabajo','f_observaciones','f_tecnico','f_tecnicoTelefono','f_horaEntrada','f_horaSalida','m_ve1','m_ve2','m_ve3','m_pt1','m_pt2','m_pt3','m_vf1','m_vf2','m_vf3']){const el=document.getElementById(id);if(el)el.value='';}
+    document.getElementById('f_fecha').value=getLocalToday();document.getElementById('f_estadoEquipo').value='operativo';setTipoMantenimiento('correctivo');bmDraftChecklistKey='';bmRefreshChecklist();resetRepuestos();signaturePads.sigTecnico.clear();signaturePads.sigCliente.clear();renderPhotoGrid();renderClientPicker();
+    document.getElementById('btnGuardarReporte').textContent='Guardar reporte';document.getElementById('btnCancelarEdicionReporte').hidden=true;document.querySelector('.tab[data-view="reportes"]').click();
+  });
 
   async function openDetalle(id){
     const r = state.reports.find(x=>x.id===id);
@@ -1161,7 +1204,7 @@
       </div>` : ''}
 
       <div class="btn-row" style="margin-top:16px;">
-        <button class="btn btn-danger-outline" id="btnEliminarReporte">Eliminar</button>
+        <button class="btn btn-secondary" id="btnEditarReporte">Editar reporte</button><button class="btn btn-danger-outline" id="btnEliminarReporte">Eliminar</button>
         <button class="btn btn-secondary" id="btnCambiarEstadoReporte">${r.estado==='enviado'?'Marcar guardado':'Marcar enviado'}</button>
         ${r.checklistMB ? '<button class="btn btn-secondary" id="btnImprimirChecklistMB">Imprimir checklist MB</button>' : ''}
         <button class="btn btn-primary" id="btnAbrirEnviar">Compartir / PDF</button>
@@ -1181,6 +1224,7 @@
       grid.querySelectorAll('img').forEach(img=>img.addEventListener('click', ()=>openLightbox(img.src)));
     });
 
+    document.getElementById('btnEditarReporte').addEventListener('click',()=>atlasEditReport(r));
     document.getElementById('btnCerrarDetalle').addEventListener('click', ()=>modalDetalle.classList.remove('show'));
     document.getElementById('btnImprimirChecklistMB')?.addEventListener('click',()=>bmPrintChecklistReport(r));
     document.getElementById('btnAbrirEnviar').addEventListener('click', ()=>{
