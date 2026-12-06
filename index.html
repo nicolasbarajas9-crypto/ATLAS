@@ -132,6 +132,7 @@ Se conservan los reportes históricos y los archivos XLSX originales de referenc
         <div class="stat"><div class="bm-stat-symbol">▤</div><div class="n" id="statTotal">0</div><div class="t">Reportes totales</div></div>
         <div class="stat"><div class="bm-stat-symbol">✚</div><div class="n" id="statCorrectivos">0</div><div class="t">Correctivos</div></div>
         <div class="stat"><div class="bm-stat-symbol">⚙</div><div class="n" id="statInstalaciones">0</div><div class="t">Instalaciones</div></div>
+        <div class="stat"><div class="bm-stat-symbol">◎</div><div class="n" id="statDiagnosticos">0</div><div class="t">Diagnósticos</div></div>
         <div class="stat"><div class="bm-stat-symbol">✓</div><div class="n" id="statPreventivos">0</div><div class="t">Preventivos</div></div>
         <div class="stat"><div class="bm-stat-symbol">↗</div><div class="n" id="statEnviados">0</div><div class="t">Enviados</div></div>
       </div>
@@ -153,7 +154,7 @@ Se conservan los reportes históricos y los archivos XLSX originales de referenc
       <div class="bm-dash-section-title bm-dash-list-title">Todos los reportes <span class="bm-dash-title-note">Busca por cliente, equipo o serie</span></div>
       <div class="toolbar">
         <div class="searchbox"><span>⌕</span><input id="reportSearch" type="search" placeholder="Buscar cliente, equipo, serie o reporte…"></div>
-        <select id="reportFilter" class="filter-select"><option value="todos">Todos</option><option value="correctivo">Correctivos</option><option value="preventivo">Preventivos</option><option value="instalacion">Instalaciones</option><option value="guardado">Guardados</option><option value="enviado">Enviados</option></select>
+        <select id="reportFilter" class="filter-select"><option value="todos">Todos</option><option value="correctivo">Correctivos</option><option value="preventivo">Preventivos</option><option value="instalacion">Instalaciones</option><option value="diagnostico">Diagnósticos</option><option value="guardado">Guardados</option><option value="enviado">Enviados</option></select>
       </div>
       <div id="loadingNote">Cargando reportes…</div>
       <div id="reportesList"></div>
@@ -180,6 +181,7 @@ Se conservan los reportes históricos y los archivos XLSX originales de referenc
         <label class="radio-option checked"><input type="radio" name="tipoMant" value="correctivo" checked> Correctivo</label>
         <label class="radio-option"><input type="radio" name="tipoMant" value="preventivo"> Preventivo</label>
         <label class="radio-option"><input type="radio" name="tipoMant" value="instalacion"> Instalación</label>
+        <label class="radio-option"><input type="radio" name="tipoMant" value="diagnostico"> Diagnóstico</label>
       </div>
 
       <div class="section-label">Datos del servicio</div>
@@ -409,7 +411,7 @@ Se conservan los reportes históricos y los archivos XLSX originales de referenc
 
 <script id="bm-rut-script" src="js/rut.js"></script>
 
-<script src="js/aplicacion.js?v=15.7"></script>
+<script src="js/aplicacion.js?v=15.8"></script>
 <script src="js/archivos-originales.js"></script>
 <script id="atlas-mobile-v6-script" src="js/movil.js?v=15.2"></script><script id="atlas-invima-script" src="js/invima.js"></script>
 <script src="js/backup.js"></script>
