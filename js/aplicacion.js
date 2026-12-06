@@ -1610,13 +1610,60 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
 
 
 
+
+  // R15.4: optional local PDF folder; no changes to the application data stores.
+  let atlasPdfDirectory=null;
+  function atlasPdfFolderSupported(){
+    return window.isSecureContext&&typeof window.showDirectoryPicker==='function'&&!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)&&!(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  }
+  async function atlasPdfFolderDb(mode,operation){
+    const db=await new Promise((resolve,reject)=>{const req=indexedDB.open('atlas-pdf-destination-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('settings');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('Preferencia bloqueada'));});
+    try{return await new Promise((resolve,reject)=>{const tx=db.transaction('settings',mode);const req=operation(tx.objectStore('settings'));tx.oncomplete=()=>resolve(req.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{db.close();}
+  }
+  function atlasPdfFolderControls(overlay,status){
+    if(!atlasPdfFolderSupported())return null;
+    const box=document.createElement('div');box.style.cssText='display:grid;gap:8px;margin:10px 0 14px';
+    const label=document.createElement('div');label.style.cssText='font-size:13px;overflow-wrap:anywhere';
+    const choose=document.createElement('button');choose.type='button';choose.className='btn btn-secondary';choose.textContent='Elegir carpeta';
+    const forget=document.createElement('button');forget.type='button';forget.className='btn btn-secondary';forget.textContent='Usar descarga normal';
+    box.append(label,choose,forget);status.after(box);
+    let revision=0,busy=false;
+    function paint(){label.textContent=atlasPdfDirectory?'Carpeta de destino: '+atlasPdfDirectory.name:'Carpeta de destino: sin seleccionar';forget.hidden=!atlasPdfDirectory;}
+    function setBusy(v){busy=v;choose.disabled=v;forget.disabled=v;}
+    paint();
+    if(!atlasPdfDirectory){const version=revision;atlasPdfFolderDb('readonly',st=>st.get('directory')).then(h=>{if(version===revision&&h?.kind==='directory'&&!atlasPdfDirectory){atlasPdfDirectory=h;paint();}}).catch(()=>{});}
+    choose.onclick=async()=>{if(busy)return;revision++;setBusy(true);try{const h=await window.showDirectoryPicker({mode:'readwrite',id:'atlas-pdf-destination'});atlasPdfDirectory=h;paint();try{await atlasPdfFolderDb('readwrite',st=>st.put(h,'directory'));}catch{label.textContent+=' (solo esta sesión)';}}catch(e){if(e.name!=='AbortError')label.textContent='No se pudo seleccionar la carpeta. Puedes volver a intentarlo.';}finally{setBusy(false);}};
+    forget.onclick=async()=>{if(busy)return;revision++;setBusy(true);atlasPdfDirectory=null;paint();try{await atlasPdfFolderDb('readwrite',st=>st.delete('directory'));}catch{label.textContent='Descarga normal activa; no se pudo borrar la preferencia persistente.';}finally{setBusy(false);}};
+    return {async save(blob,name,fallback){
+      if(busy)return;
+      const directory=atlasPdfDirectory;
+      if(!directory){await fallback();return;}
+      setBusy(true);
+      try{
+        let permission=await directory.queryPermission({mode:'readwrite'});
+        if(permission!=='granted')permission=await directory.requestPermission({mode:'readwrite'});
+        if(permission!=='granted'){status.textContent='Permiso de carpeta no concedido. Elige otra carpeta o usa descarga normal.';return;}
+        const base=(String(name).replace(/[. ]+$/g,'')||'DOCUMENTO').slice(0,160);
+        let filename=base+'.pdf';
+        for(let i=1;;i++){
+          try{await directory.getFileHandle(filename);filename=base+' ('+i+').pdf';}
+          catch(e){if(e.name==='NotFoundError')break;throw e;}
+        }
+        const handle=await directory.getFileHandle(filename,{create:true});
+        const writer=await handle.createWritable();
+        try{await writer.write(blob);await writer.close();}catch(e){try{await writer.abort();}catch{}throw e;}
+        status.textContent='PDF guardado en '+directory.name+' / '+filename;
+      }catch(e){status.textContent='No se pudo guardar en la carpeta: '+e.message+'. Puedes elegir otra o usar descarga normal.';}finally{setBusy(false);}
+    }};
+  }
+
   async function atlasShareReport(){
     const r=state.reports.find(x=>x.id===state.currentDetailId);if(!r)return;
     const client=state.clients.find(c=>c.id===r.clienteId),name=atlasReportName(r,client);
     if(document.getElementById('atlasPdfDialog'))return;
     const overlay=document.createElement('div');overlay.id='atlasPdfDialog';overlay.style.cssText='position:fixed;inset:0;z-index:9999;background:#152d40aa;display:flex;align-items:center;justify-content:center;padding:16px';
     overlay.innerHTML='<div style="background:white;color:#18394d;border-radius:12px;padding:20px;width:min(100%,420px);max-height:90vh;overflow:auto"><h3>Generar PDF</h3><p id="atlasPdfStatus" role="status">Preparando documento…</p><div style="display:grid;gap:10px"><button class="btn btn-primary" id="atlasPdfSave" disabled>Guardar PDF</button><button class="btn btn-secondary" id="atlasPdfClose">Cerrar</button></div></div>';
-    document.body.append(overlay);const q=id=>overlay.querySelector('#'+id),status=q('atlasPdfStatus');let url=null,frame=null;
+    document.body.append(overlay);const q=id=>overlay.querySelector('#'+id),status=q('atlasPdfStatus');const folder=atlasPdfFolderControls(overlay,status);let url=null,frame=null;
     q('atlasPdfClose').onclick=()=>{overlay.remove();if(url)setTimeout(()=>URL.revokeObjectURL(url),120000);};
     try{
       const photos=await loadPhotosForReport(r.id);if(photos.length<(r.photoCount||0))throw Error('No se recuperaron todas las fotografías guardadas');
@@ -1688,10 +1735,11 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
       const download=()=>{const link=document.createElement('a');link.href=url;link.download=name+'.pdf';document.body.append(link);link.click();link.remove();};
       const save=async()=>{try{if(file&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:name});}else{download();}}catch(e){if(e.name!=='AbortError')download();}};
       if(!overlay.isConnected){URL.revokeObjectURL(url);return;}
-      q('atlasPdfSave').onclick=save;q('atlasPdfSave').disabled=false;
+      q('atlasPdfSave').onclick=()=>folder?folder.save(blob,name,()=>download()):save();q('atlasPdfSave').disabled=false;
       status.textContent='PDF listo · '+totalPages+' página(s).';
       // Safari puede exigir un nuevo toque para abrir su menú nativo.
-      if(navigator.userActivation?.isActive&&file&&navigator.canShare?.({files:[file]})){await save();}
+      if(folder){/* PC: wait for the user's explicit save action. */}
+      else if(navigator.userActivation?.isActive&&file&&navigator.canShare?.({files:[file]})){await save();}
       else{download();status.textContent='PDF generado. Si no se abrió la descarga, pulsa Guardar PDF.';}
     }catch(e){status.textContent='No se pudo generar el PDF: '+e.message;}finally{frame?.remove();}
   }
@@ -2248,7 +2296,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     if(document.getElementById('atlasPdfDialog'))return;
     const overlay=document.createElement('div');overlay.id='atlasPdfDialog';overlay.style.cssText='position:fixed;inset:0;z-index:9999;background:#152d40aa;display:flex;align-items:center;justify-content:center;padding:16px';
     overlay.innerHTML='<div style="background:white;color:#18394d;border-radius:12px;padding:20px;width:min(100%,420px);max-height:90vh;overflow:auto"><h3>Generar PDF</h3><p role="status">Preparando documento…</p><div style="display:grid;gap:10px"><button class="btn btn-primary" data-save disabled>Guardar PDF</button><button class="btn btn-secondary" data-close>Cerrar</button></div></div>';
-    document.body.append(overlay);const status=overlay.querySelector('[role=status]'),save=overlay.querySelector('[data-save]');let url,frame;
+    document.body.append(overlay);const status=overlay.querySelector('[role=status]'),save=overlay.querySelector('[data-save]');const folder=atlasPdfFolderControls(overlay,status);let url,frame;
     overlay.querySelector('[data-close]').onclick=()=>{overlay.remove();if(url)setTimeout(()=>URL.revokeObjectURL(url),120000);};
     try{
       await atlasLoadScript('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',()=>typeof window.html2canvas==='function').catch(()=>atlasLoadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',()=>typeof window.html2canvas==='function'));
@@ -2274,7 +2322,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
       if(!overlay.isConnected)return;
       const blob=pdf.output('blob');if(!blob.size)throw Error('PDF vacío');url=URL.createObjectURL(blob);let file;try{file=new File([blob],name+'.pdf',{type:'application/pdf'});}catch(e){}
       const download=()=>{const a=document.createElement('a');a.href=url;a.download=name+'.pdf';document.body.append(a);a.click();a.remove();};
-      save.onclick=async()=>{try{if(file&&navigator.canShare?.({files:[file]}))await navigator.share({files:[file],title:name});else download();}catch(e){if(e.name!=='AbortError')download();}};
+      save.onclick=async()=>{if(folder){await folder.save(blob,name,()=>download());return;}try{if(file&&navigator.canShare?.({files:[file]}))await navigator.share({files:[file],title:name});else download();}catch(e){if(e.name!=='AbortError')download();}};
       save.disabled=false;status.textContent='PDF listo · '+pages.length+' página(s).';
     }catch(e){status.textContent='No se pudo generar el PDF: '+e.message;}finally{frame?.remove();}
   }
