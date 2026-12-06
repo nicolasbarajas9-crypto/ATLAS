@@ -2373,7 +2373,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     const when=Number(eq.periodo)||0;
     const calibr=String(eq.calibracion||'').toLowerCase();
     const mcycle=(val,n)=>`<tr><td>${val}</td><td class="centre">${when===n?'X':''}</td><td>${val}</td><td class="centre">${calibr.includes(val.toLowerCase())?'X':''}</td></tr>`;
-    const records=[...(eq.historialOriginal||[]).map(r=>({date:r.fecha||'',tipo:r.tipo||'',descripcion:r.descripcion||'',numero:'',firma:''})),...reports.map(r=>({date:r.fecha||'',tipo:r.tipoMantenimiento||r.tipo||'',descripcion:r.actividadRealizada||r.trabajoRealizado||r.observaciones||r.diagnostico||'',numero:r.numero||'',firma:r.firmaTecnico||''}))];
+    const records=[...(eq.historialOriginal||[]).map(r=>({date:r.fecha||'',tipo:r.tipo||'',descripcion:r.descripcion||'',numero:'',firma:''})),...reports.map(r=>({date:r.fecha||'',tipo:r.tipoMantenimiento||r.tipo||'',descripcion:r.trabajo||r.actividadRealizada||r.trabajoRealizado||r.observaciones||r.diagnostico||'',numero:r.numero||'',firma:r.firmaTecnico||''}))];
     const photo=eq.foto?`<img src="${eq.foto}" alt="Foto del equipo">`:'Fotografía no registrada';
     const p1=`<section class="printpage portrait">${bmOfficialHeader('HOJA DE VIDA EQUIPO BIOMÉDICO',1,1+Math.max(1,Math.ceil(records.length/19)))}
     <table class="formtable"><tbody>${bmHeaderSection('DATOS BÁSICOS DEL EQUIPO')}
