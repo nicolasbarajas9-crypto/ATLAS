@@ -334,7 +334,7 @@
       radio.closest('.radio-option').classList.add('checked');
     });
   });
-  function atlasServiceLabel(type){return ({preventivo:'Preventivo',correctivo:'Correctivo',instalacion:'Instalación'})[type]||'Sin tipo registrado';}
+  function atlasServiceLabel(type){return ({preventivo:'Preventivo',correctivo:'Correctivo',instalacion:'Instalación',diagnostico:'Diagnóstico'})[type]||'Sin tipo registrado';}
   function getTipoMantenimiento(){
     const checked = document.querySelector('#tipoMantenimientoGroup input[name="tipoMant"]:checked');
     return checked ? checked.value : 'correctivo';
@@ -780,6 +780,7 @@
     set('statTotal',rs.length);
     set('statCorrectivos',rs.filter(r=>r.tipoMantenimiento==='correctivo').length);
     set('statInstalaciones',rs.filter(r=>r.tipoMantenimiento==='instalacion').length);
+    set('statDiagnosticos',rs.filter(r=>r.tipoMantenimiento==='diagnostico').length);
     set('statPreventivos',rs.filter(r=>r.tipoMantenimiento==='preventivo').length);
     set('statEnviados',sent);
     set('bmPendingReports',pending);
@@ -1072,10 +1073,10 @@
           const equipList=await bmEquipments(report.clienteId);
           const eq=equipList.find(x=>x.id===report.equipoId);
           if(eq){
-            const isLatest=report.tipoMantenimiento!=='instalacion'&&(!eq.ultimo || report.fecha>=eq.ultimo);
+            const isLatest=['correctivo','preventivo'].includes(report.tipoMantenimiento)&&(!eq.ultimo || report.fecha>=eq.ultimo);
             if(isLatest)eq.ultimo=report.fecha;
             // Un reporte guardado se refleja como realizado en el año y mes del servicio.
-            if(report.tipoMantenimiento!=='instalacion'&&/^\d{4}-\d{2}-\d{2}$/.test(report.fecha)){
+            if(['correctivo','preventivo'].includes(report.tipoMantenimiento)&&/^\d{4}-\d{2}-\d{2}$/.test(report.fecha)){
               const yr=report.fecha.slice(0,4),month=Number(report.fecha.slice(5,7));
               const kind=report.tipoMantenimiento==='preventivo'?'P':'C';
               eq.programacion=eq.programacion||{};
@@ -1458,7 +1459,7 @@
   }
 
   function atlasFileName(...parts){return parts.map(v=>String(v||'').normalize('NFC').replace(/[\\/:*?"<>|\x00-\x1f]/g,'-').trim().toUpperCase()).filter(Boolean).join(' - ');}
-  function atlasReportName(r,c){const d=String(r?.fecha||'').slice(0,10);return atlasFileName(c?.nombre||r?.clienteNombre||'CLIENTE',r?.tipoMantenimiento==='instalacion'?'INSTALACIÓN':r?.tipoMantenimiento==='preventivo'?'REPORTE PREVENTIVO':'REPORTE CORRECTIVO',/^\d{4}-\d{2}-\d{2}$/.test(d)?d.split('-').reverse().join('-'):d);}
+  function atlasReportName(r,c){const d=String(r?.fecha||'').slice(0,10);return atlasFileName(c?.nombre||r?.clienteNombre||'CLIENTE',r?.tipoMantenimiento==='diagnostico'?'REPORTE DE DIAGNÓSTICO':r?.tipoMantenimiento==='instalacion'?'INSTALACIÓN':r?.tipoMantenimiento==='preventivo'?'REPORTE PREVENTIVO':'REPORTE CORRECTIVO',/^\d{4}-\d{2}-\d{2}$/.test(d)?d.split('-').reverse().join('-'):d);}
   function atlasShareControls(win,name,selector,landscape=''){
     if(!win)return;
     const install=()=>{
@@ -1771,7 +1772,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     const checklistPrint=r.tipoMantenimiento==='preventivo'?`<div class="bm-preventive-checklist"><table class="bm-checklist-print"><thead><tr><th colspan="6" class="bm-checklist-heading">LISTA DE CHEQUEO PREVENTIVO · ${escapeHtml(checklist?.formCode||'GT-FO-008 V00')}</th></tr><tr><th style="width:16%">PARTE</th><th style="width:15%">ACTIVIDAD</th><th>COMPONENTE / VERIFICACIÓN</th><th style="width:6%">PASÓ</th><th style="width:6%">FALLÓ</th><th style="width:6%">N/A</th></tr></thead><tbody>${checklistRows||'<tr><td colspan="6">Este servicio anterior no tiene resultados de checklist registrados. Debe completarse en BIO-MIND.</td></tr>'}${measureRows?'<tr><th colspan="6">MEDICIONES</th></tr>'+measureRows:''}</tbody></table></div>`:'';
     return `
     <div class="officialdoc bm-corrective-document">
-      ${r.tipoMantenimiento==='instalacion'?'<div style="text-align:center;font-weight:bold;font-size:12px;padding:6px">REPORTE TÉCNICO DE INSTALACIÓN</div>':''}
+      <div style="text-align:center;font-weight:bold;font-size:12px;padding:6px">${r.tipoMantenimiento==='instalacion'?'REPORTE TÉCNICO DE INSTALACIÓN':r.tipoMantenimiento==='diagnostico'?'REPORTE TÉCNICO DE DIAGNÓSTICO':'REPORTE TÉCNICO '+atlasServiceLabel(r.tipoMantenimiento).toUpperCase()}</div>
       <table>
         <tr>
           <td class="brand-cell">
@@ -1813,8 +1814,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
           <td class="lbl">ESTADO EQUIPO</td><td>${escapeHtml((r.estadoEquipo||'').replaceAll('_',' '))||'—'}</td>
         </tr>
         <tr>
-          <td class="lbl">${r.tipoMantenimiento==='instalacion'?'INSTALACIÓN':'MANT. CORRECTIVO'}</td><td class="check-cell">${r.tipoMantenimiento==='preventivo'?'':'X'}</td>
-          <td class="lbl">MANT. PREVENTIVO</td><td class="check-cell">${r.tipoMantenimiento==='preventivo'?'X':''}</td>
+          <td class="lbl">TIPO DE SERVICIO</td><td colspan="3" style="font-weight:700;text-align:center">${escapeHtml(({correctivo:'MANTENIMIENTO CORRECTIVO',preventivo:'MANTENIMIENTO PREVENTIVO',instalacion:'INSTALACIÓN',diagnostico:'DIAGNÓSTICO'})[r.tipoMantenimiento]||atlasServiceLabel(r.tipoMantenimiento).toUpperCase())}</td>
         </tr>
         <tr>
           <td class="lbl">N.º DE REPORTE</td><td>${escapeHtml(r.numero)||'—'}</td>
