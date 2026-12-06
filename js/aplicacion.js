@@ -192,6 +192,10 @@
   if(btnLogout) btnLogout.addEventListener('click',()=>{ modalLogout.classList.add('show'); });
   if(btnCancelarLogout) btnCancelarLogout.addEventListener('click',()=>modalLogout.classList.remove('show'));
   function cerrarSesion(){
+    atlasDraftFlush();atlasDraftOwner=null;atlasDraftLast='';
+    state.editingReport=null;state.selectedClientId=null;state.pendingPhotos=[];
+    for(const k of atlasDraftFields){const el=document.getElementById(k);if(el)el.value=k==='f_fecha'?getLocalToday():k==='f_estadoEquipo'?'operativo':'';}
+    setTipoMantenimiento('correctivo');bmDraftChecklistKey='';bmRefreshChecklist();resetRepuestos();signaturePads.sigTecnico.clear();signaturePads.sigCliente.clear();renderPhotoGrid();renderClientPicker();document.getElementById('btnGuardarReporte').textContent='Guardar reporte';document.getElementById('btnCancelarEdicionReporte').hidden=true;
     bioSessionStore.removeItem(SESSION_KEY);
     document.body.classList.add('login-locked');
     document.querySelectorAll('.modal-overlay.show').forEach(m=>m.classList.remove('show'));
@@ -971,6 +975,59 @@
   document.getElementById('bmPickEquipment')?.addEventListener('change',()=>setTimeout(()=>bmRefreshChecklist(),240));
   ['f_nombreEquipo','f_modelo','f_serie'].forEach(id=>document.getElementById(id)?.addEventListener('change',()=>bmRefreshChecklist()));
 
+
+  // Local draft, separate from definitive reports and scoped to the signed-in user.
+  function atlasDraftUser(){try{return JSON.parse(bioSessionStore.getItem(SESSION_KEY)||'null')?.user||null;}catch{return null;}}
+  function atlasDraftDb(mode,action){return new Promise((resolve,reject)=>{
+    const req=indexedDB.open('atlas-service-drafts-v1',1);
+    req.onupgradeneeded=()=>req.result.createObjectStore('drafts');
+    req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('Base de borradores bloqueada'));
+    req.onsuccess=()=>{const db=req.result;try{const tx=db.transaction('drafts',mode),op=action(tx.objectStore('drafts'));tx.oncomplete=()=>{db.close();resolve(op.result);};tx.onabort=tx.onerror=()=>{db.close();reject(tx.error);};}catch(e){db.close();reject(e);}};
+  });}
+  let atlasDraftOwner=null,atlasDraftBusy=false,atlasDraftLast='',atlasDraftQueue=Promise.resolve(),atlasDraftTimer=null,atlasDraftEpoch=0;
+  const atlasDraftFields=['fecha','sede','estadoEquipo','nombreEquipo','marca','modelo','serie','diagnostico','trabajo','observaciones','tecnico','tecnicoTelefono','horaEntrada','horaSalida'].map(k=>'f_'+k).concat(['ve','pt','vf'].flatMap(k=>[1,2,3].map(n=>'m_'+k+n)));
+  function atlasDraftStatus(t){const el=document.getElementById('atlasDraftStatus');if(el)el.textContent=t;}
+  function atlasDraftCapture(){
+    const fields=Object.fromEntries(atlasDraftFields.map(k=>[k,document.getElementById(k)?.value||'']));
+    return {fields,client:state.selectedClientId,equipment:document.getElementById('bmPickEquipment')?.value||'',type:getTipoMantenimiento(),editing:state.editingReport?.id||null,repuestos:getRepuestos(),checklist:bmTakeChecklist(),photos:[...state.pendingPhotos],signatures:[signaturePads.sigTecnico.toDataUrl(),signaturePads.sigCliente.toDataUrl()]};
+  }
+  function atlasDraftHasContent(d){return !!(d.client||d.equipment||d.editing||d.type!=='correctivo'||d.photos.length||d.signatures.some(Boolean)||d.repuestos.length||Object.entries(d.fields).some(([k,v])=>v&&!['f_fecha','f_estadoEquipo'].includes(k))||d.checklist?.checks.some(x=>x.result)||d.checklist?.measurements.some(x=>x.value));}
+  function atlasDraftFlush(){
+    const user=atlasDraftUser();if(!user||user!==atlasDraftOwner||atlasDraftBusy||!document.getElementById('view-nuevo')?.classList.contains('active'))return;
+    if(document.getElementById('btnGuardarReporte').disabled)return;
+    try{const data=atlasDraftCapture(),serialized=JSON.stringify(data);if(serialized===atlasDraftLast)return;atlasDraftLast=serialized;const epoch=atlasDraftEpoch;
+      atlasDraftQueue=atlasDraftQueue.catch(()=>{}).then(async()=>{if(epoch!==atlasDraftEpoch)return;if(atlasDraftHasContent(data)){await atlasDraftDb('readwrite',st=>st.put({data,at:Date.now()},user));if(epoch===atlasDraftEpoch&&atlasDraftOwner===user)atlasDraftStatus('Borrador guardado localmente · '+new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'}));}else await atlasDraftDb('readwrite',st=>st.delete(user));}).catch(()=>{if(epoch===atlasDraftEpoch){atlasDraftLast='';atlasDraftStatus('No se pudo guardar el borrador. Guarda el reporte manualmente.');}});
+    }catch{atlasDraftStatus('No se pudo preparar el borrador.');}
+  }
+  function atlasDraftClear(){const user=atlasDraftOwner;if(!user)return;atlasDraftEpoch++;atlasDraftLast='';atlasDraftQueue=atlasDraftQueue.catch(()=>{}).then(()=>atlasDraftDb('readwrite',st=>st.delete(user))).catch(()=>atlasDraftStatus('No se pudo eliminar el borrador anterior.'));atlasDraftStatus('Sin borrador pendiente');}
+  async function atlasDraftRestore(user){
+    if(atlasDraftBusy)return;atlasDraftBusy=true;atlasDraftOwner=user;atlasDraftLast='';
+    try{await atlasDraftQueue;const saved=await atlasDraftDb('readonly',st=>st.get(user));if(!saved||atlasDraftUser()!==user)return;
+      if(!confirm('Tienes un borrador guardado el '+new Date(saved.at).toLocaleString('es-CO')+'. ¿Recuperarlo?')){atlasDraftClear();return;}
+      const d=saved.data;if(d.client&&!state.clients.some(c=>c.id===d.client))throw Error('El cliente del borrador ya no existe');
+      const original=d.editing?state.reports.find(r=>r.id===d.editing):null;if(d.editing&&!original)throw Error('El reporte original ya no existe');
+      state.editingReport=original;state.selectedClientId=d.client;renderClientPicker();await bmRefreshNewServiceEquipment();
+      const picker=document.getElementById('bmPickEquipment');if(picker){if(d.equipment&&!Array.from(picker.options).some(o=>o.value===d.equipment))picker.add(new Option('Equipo del borrador',d.equipment));picker.value=d.equipment;}
+      for(const [k,v] of Object.entries(d.fields)){const el=document.getElementById(k);if(el)el.value=v;}
+      setTipoMantenimiento(d.type);bmDraftChecklistKey='';bmRefreshChecklist();
+      if(d.checklist){const sel=document.getElementById('bmChecklistTemplate');if(sel&&Array.from(sel.options).some(o=>o.value===d.checklist.template)){sel.value=d.checklist.template;bmRenderChecks();document.querySelectorAll('#bmChecklistBody .bm-check-result').forEach((e,i)=>e.value=d.checklist.checks[i]?.result||'');document.querySelectorAll('#bmChecklistBody .bm-measure').forEach((e,i)=>e.value=d.checklist.measurements[i]?.value||'');}}
+      document.getElementById('repuestosBody').innerHTML='';for(const p of d.repuestos)addRepuestoRow(p.codigo,p.repuesto,p.cantidad);if(!d.repuestos.length)addRepuestoRow();
+      state.pendingPhotos=d.photos;renderPhotoGrid();
+      await Promise.all([signaturePads.sigTecnico.restore(d.signatures[0]),signaturePads.sigCliente.restore(d.signatures[1])]);
+      document.getElementById('btnGuardarReporte').textContent=original?'Guardar cambios':'Guardar reporte';document.getElementById('btnCancelarEdicionReporte').hidden=!original;refreshReportNumberPreview();atlasDraftLast=JSON.stringify(atlasDraftCapture());atlasDraftStatus('Borrador recuperado');
+    }catch(e){atlasDraftStatus('No se pudo recuperar el borrador: '+e.message);}finally{atlasDraftBusy=false;}
+  }
+  function atlasDraftInit(){
+    const view=document.getElementById('view-nuevo'),button=document.getElementById('btnGuardarReporte');
+    const note=document.createElement('p');note.id='atlasDraftStatus';note.setAttribute('role','status');note.style.cssText='font-size:13px;color:#426674;margin:8px 0';note.textContent='Autoguardado local de borradores';button.parentElement.before(note);
+    async function enter(){const user=atlasDraftUser();if(user&&user!==atlasDraftOwner)await atlasDraftRestore(user);}
+    document.querySelector('.tab[data-view="nuevo"]')?.addEventListener('click',()=>{requestAnimationFrame(enter);});
+    const schedule=()=>{clearTimeout(atlasDraftTimer);atlasDraftTimer=setTimeout(atlasDraftFlush,500);};
+    for(const event of ['input','change','click','pointerup'])view.addEventListener(event,schedule);
+    setInterval(()=>{if(view.classList.contains('active')){if(atlasDraftUser()!==atlasDraftOwner)enter();else atlasDraftFlush();}},2500);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)atlasDraftFlush();});window.addEventListener('pagehide',atlasDraftFlush);
+  }
+
   // ---------- create report ----------
   document.getElementById('btnGuardarReporte').addEventListener('click', async ()=>{
     if(photosProcessing){toast('Espera a que terminen de procesarse las fotografías.');return;}
@@ -1066,7 +1123,7 @@
     btn.disabled = false; btn.textContent = 'Guardar reporte';
     if(ok){
       for(const key of oldPhotoKeys)await photoDelete(key);
-      state.editingReport=null;document.getElementById('btnCancelarEdicionReporte').hidden=true;
+      atlasDraftClear();state.editingReport=null;document.getElementById('btnCancelarEdicionReporte').hidden=true;
       // Actualiza historial y última fecha del equipo vinculado, incluso si su serie es N/A.
       if(report.equipoId){
         try{
@@ -1154,6 +1211,7 @@
   }
   document.getElementById('btnCancelarEdicionReporte').addEventListener('click',()=>{
     if(!confirm('¿Descartar los cambios sin guardar?'))return;
+    atlasDraftClear();
     state.editingReport=null;state.selectedClientId=null;state.pendingPhotos=[];
     for(const id of ['f_numero','f_sede','f_nombreEquipo','f_marca','f_modelo','f_serie','f_diagnostico','f_trabajo','f_observaciones','f_tecnico','f_tecnicoTelefono','f_horaEntrada','f_horaSalida','m_ve1','m_ve2','m_ve3','m_pt1','m_pt2','m_pt3','m_vf1','m_vf2','m_vf3']){const el=document.getElementById(id);if(el)el.value='';}
     document.getElementById('f_fecha').value=getLocalToday();document.getElementById('f_estadoEquipo').value='operativo';setTipoMantenimiento('correctivo');bmDraftChecklistKey='';bmRefreshChecklist();resetRepuestos();signaturePads.sigTecnico.clear();signaturePads.sigCliente.clear();renderPhotoGrid();renderClientPicker();
@@ -2811,6 +2869,5 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
   // ---------- init ----------
   document.getElementById('f_fecha').value = getLocalToday();
   renderPhotoGrid();
-  loadClients();
-  loadReports();
+  Promise.all([loadClients(),loadReports()]).then(atlasDraftInit).catch(e=>console.warn('No se pudo iniciar el autoguardado',e));
 })();
