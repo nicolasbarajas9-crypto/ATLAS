@@ -30,7 +30,9 @@
 /* Keep the mobile page heading synchronized with the active navigation. */
 (function(){
   function sync(){
-    const active=document.querySelector('#sideNav .tab.active[data-view]');
+    const view=document.querySelector('main .view.active[id^="view-"]');
+    const key=view?.id.slice(5);
+    const active=key?document.querySelector('#sideNav .tab[data-view="'+key+'"]'):document.querySelector('#sideNav .tab.active[data-view]');
     if(!active)return;
     let title=active.querySelector('.nav-label')?.textContent.trim()||active.dataset.view;
     if(active.dataset.view==='clientes'){
@@ -39,6 +41,9 @@
         title=ficha.querySelector('.bm-tab.active')?.textContent.trim()||title;
       }
     }
+    const descriptions={reportes:'Consulta, busca y administra tus reportes técnicos.',nuevo:'Registra un nuevo servicio técnico.',clientes:'Administra clientes, equipos y documentos.',invima:'Consulta los registros sanitarios.',usuarios:'Administra los usuarios del sistema.'};
+    const subtitle=document.getElementById('pageSubtitle');const description=title==='Reportes'&&active.dataset.view==='reportes'?descriptions.reportes:active.dataset.view==='clientes'&&title!=='Clientes'?'Consulta y administra '+title.toLowerCase()+'.':descriptions[active.dataset.view]||'';
+    if(subtitle&&subtitle.textContent!==description)subtitle.textContent=description;
     for(const id of ['pageHeading','pageSection']){
       const el=document.getElementById(id);if(el&&el.textContent!==title)el.textContent=title;
     }
@@ -48,6 +53,7 @@
     let pending=false;const queue=()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;sync();});};
     const nav=document.getElementById('sideNav'),ficha=document.getElementById('bmFicha');
     const observer=new MutationObserver(queue);
+    const main=document.querySelector('main');if(main)observer.observe(main,{attributes:true,attributeFilter:['class'],subtree:true});
     if(nav)observer.observe(nav,{attributes:true,attributeFilter:['class'],subtree:true,childList:true});
     if(ficha)observer.observe(ficha,{attributes:true,attributeFilter:['class','hidden','style'],subtree:true,childList:true});
     document.addEventListener('click',queue);window.addEventListener('resize',queue);
