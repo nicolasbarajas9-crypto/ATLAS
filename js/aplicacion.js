@@ -2243,6 +2243,41 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
   }
   function bmCells(arr){return `<table>${arr.map(([k,v])=>`<tr><th style="width:35%">${bmE(k)}</th><td>${bmE(v||'—')}</td></tr>`).join('')}</table>`;}
   /* FORMULARIOS DE IMPRESIÓN: GA-FO-011 (hoja de vida), inventario y cronograma de Sparza. */
+
+  async function atlasSaveOfficialPdf(name,markup,selector,landscape=''){
+    if(document.getElementById('atlasPdfDialog'))return;
+    const overlay=document.createElement('div');overlay.id='atlasPdfDialog';overlay.style.cssText='position:fixed;inset:0;z-index:9999;background:#152d40aa;display:flex;align-items:center;justify-content:center;padding:16px';
+    overlay.innerHTML='<div style="background:white;color:#18394d;border-radius:12px;padding:20px;width:min(100%,420px);max-height:90vh;overflow:auto"><h3>Generar PDF</h3><p role="status">Preparando documento…</p><div style="display:grid;gap:10px"><button class="btn btn-primary" data-save disabled>Guardar PDF</button><button class="btn btn-secondary" data-close>Cerrar</button></div></div>';
+    document.body.append(overlay);const status=overlay.querySelector('[role=status]'),save=overlay.querySelector('[data-save]');let url,frame;
+    overlay.querySelector('[data-close]').onclick=()=>{overlay.remove();if(url)setTimeout(()=>URL.revokeObjectURL(url),120000);};
+    try{
+      await atlasLoadScript('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',()=>typeof window.html2canvas==='function').catch(()=>atlasLoadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',()=>typeof window.html2canvas==='function'));
+      await atlasLoadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js',()=>typeof window.jspdf?.jsPDF==='function').catch(()=>atlasLoadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js',()=>typeof window.jspdf?.jsPDF==='function'));
+      if(!overlay.isConnected)return;
+      const viewport=landscape==='a3'?1700:1200;
+      frame=document.createElement('iframe');frame.setAttribute('aria-hidden','true');frame.style.cssText='position:fixed;left:-4000px;top:0;width:'+viewport+'px;height:1600px;border:0;pointer-events:none';document.body.append(frame);
+      const doc=frame.contentDocument;doc.open();doc.write(markup);doc.close();
+      const style=doc.createElement('style');style.textContent='html,body{margin:0!important;min-width:'+viewport+'px!important;background:#fff!important;-webkit-text-size-adjust:100%;text-size-adjust:100%}.actions,.print-actions{display:none!important}.printpage,.sheet{margin:0!important;box-shadow:none!important;overflow:visible!important}.portrait{height:auto!important;min-height:278mm!important} .portrait>.historytable{height:246mm!important} .historytable tbody tr{height:12mm}';doc.head.append(style);
+      await Promise.all([...doc.images].map(im=>new Promise(resolve=>{if(im.complete)return resolve();const t=setTimeout(resolve,10000);im.addEventListener('load',()=>{clearTimeout(t);resolve();},{once:true});im.addEventListener('error',()=>{clearTimeout(t);resolve();},{once:true});})));
+      if(doc.fonts)await doc.fonts.ready;
+      if([...doc.images].some(im=>!im.naturalWidth))throw Error('No se cargaron todas las imágenes del documento');
+      const pages=[...doc.querySelectorAll(selector)];if(!pages.length)throw Error('Documento sin páginas');
+      const pdf=new window.jspdf.jsPDF({orientation:landscape?'landscape':'portrait',unit:'mm',format:landscape==='a3'?'a3':'a4',compress:true});
+      const pw=pdf.internal.pageSize.getWidth(),ph=pdf.internal.pageSize.getHeight(),margin=selector==='.sheet'?5:landscape?8:9;
+      for(let i=0;i<pages.length;i++){
+        if(!overlay.isConnected)return;
+        status.textContent='Generando página '+(i+1)+' de '+pages.length+'…';
+        const el=pages[i],width=Math.ceil(Math.max(el.offsetWidth,el.scrollWidth)),height=Math.ceil(Math.max(el.offsetHeight,el.scrollHeight));if(!width||!height)throw Error('Página sin dimensiones');
+        const canvas=await window.html2canvas(el,{scale:Math.min(1.5,Math.sqrt(2500000/(width*height))),width,height,windowWidth:viewport,windowHeight:Math.max(1600,height+20),backgroundColor:'#fff',useCORS:true,scrollX:0,scrollY:0});
+        if(i)pdf.addPage();const ratio=Math.min((pw-2*margin)/canvas.width,(ph-2*margin)/canvas.height);pdf.addImage(canvas.toDataURL('image/jpeg',.94),'JPEG',(pw-canvas.width*ratio)/2,margin,canvas.width*ratio,canvas.height*ratio);canvas.width=canvas.height=1;
+      }
+      if(!overlay.isConnected)return;
+      const blob=pdf.output('blob');if(!blob.size)throw Error('PDF vacío');url=URL.createObjectURL(blob);let file;try{file=new File([blob],name+'.pdf',{type:'application/pdf'});}catch(e){}
+      const download=()=>{const a=document.createElement('a');a.href=url;a.download=name+'.pdf';document.body.append(a);a.click();a.remove();};
+      save.onclick=async()=>{try{if(file&&navigator.canShare?.({files:[file]}))await navigator.share({files:[file],title:name});else download();}catch(e){if(e.name!=='AbortError')download();}};
+      save.disabled=false;status.textContent='PDF listo · '+pages.length+' página(s).';
+    }catch(e){status.textContent='No se pudo generar el PDF: '+e.message;}finally{frame?.remove();}
+  }
   function bmOfficialPrint(title,html,landscape){
     const css=`<style>
     @page{size:${landscape==='a3'?'A3 landscape':landscape==='a4'?'A4 landscape':'A4 portrait'};margin:${landscape? '8mm':'9mm'}}
@@ -2274,7 +2309,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     .portrait>.printhead{height:26mm;min-height:26mm}
     .portrait>.formtable:not(.printhead) td{line-height:1.25}
     .portrait>.formtable:not(.printhead) .section{padding:5px 3px}
-    .portrait>.historytable{height:246mm}
+    .portrait>.historytable{height:246mm}.hv-history{justify-content:flex-start;gap:3mm}.hv-history>.historytable{height:246mm!important}.hv-history .historytable td{white-space:pre-wrap;overflow-wrap:anywhere}
     .historytable{height:248mm;table-layout:fixed}.historytable tbody tr{height:12mm}.historytable td{font-size:8px}
     .value{font-weight:500}.formfoot{padding:2mm 0;font-size:8px;color:#555}
     .print-actions{max-width:192mm;margin:10px auto;padding:6px 0;display:flex;gap:8px}
@@ -2313,8 +2348,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     </style>`;
     const js='<script>window.addEventListener("load",()=>{const imgs=[...document.images];Promise.all(imgs.map(i=>i.complete?Promise.resolve():new Promise(r=>{i.onload=r;i.onerror=r}))).then(()=>{});});<\/script>';
     const doc=`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${bmE(title)}</title>${css}</head><body><div class="print-actions"><button onclick="window.print()">Imprimir / Guardar PDF</button><button onclick="window.close()">Cerrar vista</button></div>${html}${js}</body></html>`;
-    const win=window.open('','_blank');if(win){win.document.open();win.document.write(doc);win.document.close();atlasShareControls(win,title,'.printpage',landscape);}
-    else {const blob=new Blob([doc],{type:'text/html;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=title+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);toast('Se descargó la plantilla; ábrela para imprimir como PDF');}
+    return atlasSaveOfficialPdf(title,doc,'.printpage',landscape);
   }
   function bmPrintLogoSrc(){
     return BM_PRINT_LOGO||document.querySelector('.login-mobile-logo img')?.src||document.querySelector('header.topbar .brand .logo-wrap img')?.src||document.querySelector('.hero-brandmark img')?.src||'';
@@ -2341,7 +2375,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     const mcycle=(val,n)=>`<tr><td>${val}</td><td class="centre">${when===n?'X':''}</td><td>${val}</td><td class="centre">${calibr.includes(val.toLowerCase())?'X':''}</td></tr>`;
     const records=[...(eq.historialOriginal||[]).map(r=>({date:r.fecha||'',tipo:r.tipo||'',descripcion:r.descripcion||'',numero:'',firma:''})),...reports.map(r=>({date:r.fecha||'',tipo:r.tipoMantenimiento||r.tipo||'',descripcion:r.actividadRealizada||r.trabajoRealizado||r.observaciones||r.diagnostico||'',numero:r.numero||'',firma:r.firmaTecnico||''}))];
     const photo=eq.foto?`<img src="${eq.foto}" alt="Foto del equipo">`:'Fotografía no registrada';
-    const p1=`<section class="printpage portrait">${bmOfficialHeader('HOJA DE VIDA EQUIPO BIOMÉDICO',1,2)}
+    const p1=`<section class="printpage portrait">${bmOfficialHeader('HOJA DE VIDA EQUIPO BIOMÉDICO',1,1+Math.max(1,Math.ceil(records.length/19)))}
     <table class="formtable"><tbody>${bmHeaderSection('DATOS BÁSICOS DEL EQUIPO')}
     <tr><td class="label">Nombre del equipo</td><td colspan="3" class="centre">${bmVal(eq.nombre)}</td><td rowspan="6" colspan="2" class="photo-cell">${photo}</td></tr>
     <tr><td class="label">Marca</td><td>${bmVal(eq.marca)}</td><td class="label">Modelo</td><td>${bmVal(eq.modelo)}</td></tr>
@@ -2365,10 +2399,10 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     <table class="formtable"><tr><th class="section">RECOMENDACIONES FABRICANTE</th></tr><tr><td style="height:11mm;text-align:center">${bmVal(eq.recomendaciones)}</td></tr></table>
     ${eq.observaciones?`<div class="formfoot"><b>Observaciones:</b> ${bmSafe(eq.observaciones)}</div>`:''}
     </section>`;
-    const maxrows=19;const history=[...records.slice(0,maxrows),...Array(Math.max(0,maxrows-records.length)).fill(null)];
-    const p2=`<section class="printpage portrait">${bmOfficialHeader('HOJA DE VIDA EQUIPO BIOMÉDICO',2,2)}<table class="formtable historytable"><thead><tr><th colspan="5" class="section">DESCRIPCIÓN DE ACTIVIDADES</th></tr><tr><th style="width:13%">Fecha<br>dd/mm/aaaa</th><th style="width:16%">Tipo<br>Mantenimiento</th><th style="width:55%">Descripción actividad realizada</th><th style="width:16%" colspan="2">Firma</th></tr></thead><tbody>
+    const maxrows=19;const total=1+Math.max(1,Math.ceil(records.length/maxrows));const histories=Array.from({length:total-1},(_,i)=>{const batch=records.slice(i*maxrows,(i+1)*maxrows);return [...batch,...Array(maxrows-batch.length).fill(null)];});
+    const p2=histories.map((history,i)=>`<section class="printpage portrait hv-history">${bmOfficialHeader('HOJA DE VIDA EQUIPO BIOMÉDICO',i+2,total)}<table class="formtable historytable"><thead><tr><th colspan="5" class="section">DESCRIPCIÓN DE ACTIVIDADES</th></tr><tr><th style="width:13%">Fecha<br>dd/mm/aaaa</th><th style="width:16%">Tipo<br>Mantenimiento</th><th style="width:55%">Descripción actividad realizada</th><th style="width:16%" colspan="2">Firma</th></tr></thead><tbody>
     ${history.map(r=>`<tr><td class="centre">${r?bmVal(r.date):'&nbsp;'}</td><td class="centre">${r?bmVal(r.tipo):'&nbsp;'}</td><td>${r?bmVal(r.descripcion)+(r.numero?`<br><b>REPORTE: ${bmSafe(r.numero)}</b>`:''):'&nbsp;'}</td><td colspan="2" class="centre">${r&&r.firma?`<img style="max-width:26mm;max-height:10mm" src="${r.firma}">`:'&nbsp;'}</td></tr>`).join('')}
-    </tbody></table>${records.length>maxrows?`<div class="formfoot">Mostrando las primeras ${maxrows} actividades. El historial completo está en BIO-MIND.</div>`:''}</section>`;
+    </tbody></table></section>`).join('');
     bmOfficialPrint(atlasFileName('HOJA DE VIDA',eq.nombre,eq.marca),p1+p2,'');
   }
   function bmPrintInventoryExact(equipments,c){
@@ -2420,9 +2454,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     <main class="sheet" style="--bm-row-height:${equipments.length>42?Math.max(2.45,145/equipments.length).toFixed(2):3.55}mm"><div class="head"><div class="logo-area"><img src="${img}" alt="MB Equipos Biomédicos"></div><div class="heading-title">INVENTARIO DE EQUIPOS ODONTOLÓGICOS ${year}</div><div aria-hidden="true"></div></div>
     <div class="client">${bmE(originalHeader)}</div><div class="bar"></div><table><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"><col class="c6"><col class="c7"><col class="c8"></colgroup>
     <thead><tr><th>No</th><th>UBICACION</th><th>NOMBRE DEL EQUIPO</th><th>MARCA</th><th>MODELO</th><th>SERIE</th><th>INVIMA</th><th>RIESGO</th></tr></thead><tbody>${body.join('')}</tbody></table></main></body></html>`;
-    const win=window.open('','_blank');
-    if(win){win.document.open();win.document.write(markup);win.document.close();win.focus();atlasShareControls(win,name,'.sheet','a4');}
-    else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([markup],{type:'text/html;charset=utf-8'}));a.download=name+'.html';a.click();toast('Abre el HTML descargado para imprimir');}
+    return atlasSaveOfficialPdf(name,markup,'.sheet','a4');
   }
 
   async function bmPrint(kind,id){
