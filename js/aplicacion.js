@@ -1743,7 +1743,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
       const css=preventive?bmMBPrintCss():[...document.querySelectorAll('style,link[rel="stylesheet"]')].map(x=>{if(x.tagName!=='LINK')return x.outerHTML;try{return '<style>'+[...x.sheet.cssRules].map(r=>r.cssText).join('\n')+'</style>';}catch(e){return '<link rel="stylesheet" href="'+escapeHtml(x.href)+'">';}}).join('');
       const body=preventive?((r.checklistMB?.checks?.length||0)>30?bmMBLongPreventivePages(r,client,[]):bmMBPreventivePages(r,client,[])):'<div id="printArea">'+buildOfficialDocHtml(r,client,[])+'</div>';
       frame=document.createElement('iframe');frame.setAttribute('aria-hidden','true');frame.style.cssText='position:fixed;left:-2000px;top:0;width:1000px;height:1400px;border:0;pointer-events:none';document.body.append(frame);
-      const doc=frame.contentDocument;doc.open();doc.write(atlasPlainPdfMarkup('<!doctype html><html><head><meta charset="utf-8">'+css+'<style>html,body{width:1000px!important;min-width:1000px!important;margin:0!important;background:white!important;display:block!important;overflow:visible!important;-webkit-text-size-adjust:100%}#printArea{display:block!important;position:static!important;width:194mm!important;margin:0!important;visibility:visible!important}#printArea *{visibility:visible!important}.officialdoc,.photo-sheet,.bm-mb-page{width:194mm!important;max-width:none!important;box-sizing:border-box;overflow:visible!important;box-shadow:none!important;margin:0!important}.bm-mb-page{height:auto!important;min-height:270mm}.officialdoc{display:flex!important;flex-direction:column!important;min-height:274mm}.officialdoc>table{flex-shrink:0}.officialdoc>table:has(.section-body){flex:1 0 auto}.officialdoc>table:has(.section-body) .section-body{height:16mm;vertical-align:top}.officialdoc>table:has(.sig-img),.officialdoc>table:has(td.lbl:last-of-type){flex-shrink:0}.officialdoc .atlas-order-footer{margin-top:2mm!important}.officialdoc .atlas-order-footer table{margin:0!important}.officialdoc .atlas-order-footer td{font-size:10px!important}.officialdoc table{table-layout:fixed;width:100%}.officialdoc td,.officialdoc th{font-size:10.5px!important;line-height:1.22!important;padding:1.5mm 1.4mm!important;overflow-wrap:anywhere}.officialdoc .section-body{white-space:pre-wrap;text-align:left!important;padding:2mm!important}.officialdoc .sig-img{max-height:19mm!important;max-width:100%!important;object-fit:contain}.officialdoc .atlas-signature-row td{height:19mm;vertical-align:middle}.officialdoc .brand-cell img{max-height:14mm!important;max-width:48mm!important}.photo-sheet{display:flex!important;flex-direction:column}</style></head><body>'+body+'</body></html>'));doc.close();
+      const doc=frame.contentDocument;doc.open();doc.write(atlasPlainPdfMarkup('<!doctype html><html><head><meta charset="utf-8">'+css+'<style>html,body{width:1000px!important;min-width:1000px!important;margin:0!important;background:white!important;display:block!important;overflow:visible!important;-webkit-text-size-adjust:100%}#printArea{display:block!important;position:static!important;width:194mm!important;margin:0!important;visibility:visible!important}#printArea *{visibility:visible!important}.officialdoc,.photo-sheet,.bm-mb-page{width:194mm!important;max-width:none!important;box-sizing:border-box;overflow:visible!important;box-shadow:none!important;margin:0!important}.bm-mb-page{height:auto!important;min-height:270mm}.officialdoc{display:flex!important;flex-direction:column!important;min-height:274mm}.officialdoc>table{flex-shrink:0}.officialdoc>table:has(.section-body){flex:1 0 auto}.officialdoc>table:has(.section-body) .section-body{height:16mm;vertical-align:top}.officialdoc>table:has(.sig-img),.officialdoc>table:has(td.lbl:last-of-type){flex-shrink:0}.officialdoc .atlas-order-footer{margin-top:2mm!important}.officialdoc .atlas-order-footer table{margin:0!important}.officialdoc .atlas-order-footer td{font-size:10px!important}.officialdoc table{table-layout:fixed;width:100%}.officialdoc td,.officialdoc th{font-size:10.5px!important;line-height:1.22!important;padding:1.5mm 1.4mm!important;overflow-wrap:anywhere}.officialdoc .section-body{white-space:pre-wrap;text-align:left!important;padding:2mm!important}.officialdoc .sig-img{max-height:19mm!important;max-width:100%!important;object-fit:contain}.officialdoc .atlas-signature-row td{height:19mm;vertical-align:middle}.officialdoc .brand-cell img{display:block!important;margin:auto!important;max-height:22mm!important;max-width:100%!important;object-fit:contain!important;object-position:center!important}.photo-sheet{display:flex!important;flex-direction:column}</style></head><body>'+body+'</body></html>'));doc.close();
       await Promise.all([...doc.images].map(im=>new Promise(resolve=>{if(im.complete)return resolve();const timer=setTimeout(resolve,10000);im.addEventListener('load',()=>{clearTimeout(timer);resolve();},{once:true});im.addEventListener('error',()=>{clearTimeout(timer);resolve();},{once:true});})));
       await new Promise(resolve=>setTimeout(resolve,200));
       // Use fixed PDF coordinates for evidence pages, not responsive HTML or CSS grid.
@@ -1830,19 +1830,21 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     const checklistPrint=r.tipoMantenimiento==='preventivo'?`<div class="bm-preventive-checklist"><table class="bm-checklist-print"><thead><tr><th colspan="6" class="bm-checklist-heading">LISTA DE CHEQUEO PREVENTIVO · ${escapeHtml(checklist?.formCode||'GT-FO-008 V00')}</th></tr><tr><th style="width:16%">PARTE</th><th style="width:15%">ACTIVIDAD</th><th>COMPONENTE / VERIFICACIÓN</th><th style="width:6%">PASÓ</th><th style="width:6%">FALLÓ</th><th style="width:6%">N/A</th></tr></thead><tbody>${checklistRows||'<tr><td colspan="6">Este servicio anterior no tiene resultados de checklist registrados. Debe completarse en BIO-MIND.</td></tr>'}${measureRows?'<tr><th colspan="6">MEDICIONES</th></tr>'+measureRows:''}</tbody></table></div>`:'';
     return `
     <div class="officialdoc bm-corrective-document">
-      <div style="text-align:center;font-weight:bold;font-size:12px;padding:6px">${r.tipoMantenimiento==='instalacion'?'REPORTE TÉCNICO DE INSTALACIÓN':r.tipoMantenimiento==='diagnostico'?'REPORTE TÉCNICO DE DIAGNÓSTICO':'REPORTE TÉCNICO '+atlasServiceLabel(r.tipoMantenimiento).toUpperCase()}</div>
       <table>
         <tr>
-          <td class="brand-cell">
+          <td class="brand-cell" style="width:32%;text-align:center;vertical-align:middle;padding:3mm 2mm">
             <img src="${BM_PRINT_LOGO}" alt="MB Equipos Biomédicos"
-                 style="max-width:175px; max-height:75px; object-fit:contain; object-position:left center;"
+                 style="display:block;margin:auto;width:42mm;height:auto;max-width:100%;max-height:22mm;object-fit:contain;object-position:center;"
                  onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
             <div class="mb-logo" style="display:none;">M | B</div>
           </td>
-          <td class="info-cell" colspan="3">
+          <td class="info-cell" colspan="3" style="text-align:center;vertical-align:middle;font-weight:600;line-height:1.35;padding:2mm">
             Mantenimiento preventivo y correctivo de equipos biomédicos.<br>
-            MB EQUIPOS BIOMEDICOS SAS · NIT 901557882-9<br>
-            Bogotá-Colombia · mb.equiposbiomedicos@gmail.com · CEL +57 315 2756547
+            MB EQUIPOS BIOMEDICOS SAS<br>
+            NIT 901557882-9<br>
+            Bogotá-Colombia<br>
+            mb.equiposbiomedicos@gmail.com<br>
+            CEL 320 4802115 - 315 2756547
           </td>
         </tr>
       </table>
@@ -1872,10 +1874,8 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
           <td class="lbl">ESTADO EQUIPO</td><td>${escapeHtml((r.estadoEquipo||'').replaceAll('_',' '))||'—'}</td>
         </tr>
         <tr>
-          <td class="lbl">TIPO DE SERVICIO</td><td colspan="3" style="font-weight:700;text-align:center">${escapeHtml(({correctivo:'MANTENIMIENTO CORRECTIVO',preventivo:'MANTENIMIENTO PREVENTIVO',instalacion:'INSTALACIÓN',diagnostico:'DIAGNÓSTICO'})[r.tipoMantenimiento]||atlasServiceLabel(r.tipoMantenimiento).toUpperCase())}</td>
-        </tr>
-        <tr>
           <td class="lbl">N.º DE REPORTE</td><td>${escapeHtml(r.numero)||'—'}</td>
+          <td class="lbl">TIPO DE SERVICIO</td><td style="font-weight:700;text-align:left">${escapeHtml(({correctivo:'CORRECTIVO',preventivo:'PREVENTIVO',instalacion:'INSTALACIÓN',diagnostico:'DIAGNÓSTICO'})[r.tipoMantenimiento]||atlasServiceLabel(r.tipoMantenimiento).toUpperCase())}</td>
         </tr>
       </table>
       <table>
