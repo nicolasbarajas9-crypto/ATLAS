@@ -1623,46 +1623,43 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
   function atlasPdfFolderControls(overlay,status){
     if(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))return null;
     const supportsFolder=atlasPdfFolderSupported();
+    const supportsSave=window.isSecureContext&&typeof window.showSaveFilePicker==='function';
     const box=document.createElement('div');box.style.cssText='display:grid;gap:8px;margin:10px 0 14px';
     const label=document.createElement('div');label.style.cssText='font-size:13px;overflow-wrap:anywhere';
     const choose=document.createElement('button');choose.type='button';choose.className='btn btn-secondary';choose.textContent='Elegir carpeta';
-    const forget=document.createElement('button');forget.type='button';forget.className='btn btn-secondary';forget.textContent='Usar descarga normal';
-    const saveAs=document.createElement('button');saveAs.type='button';saveAs.className='btn btn-secondary';saveAs.textContent='Guardar como…';saveAs.disabled=true;
-    const downloadLink=document.createElement('a');downloadLink.className='btn btn-secondary';downloadLink.textContent='Descargar PDF directamente';downloadLink.hidden=true;
-    const preview=document.createElement('a');preview.className='btn btn-secondary';preview.textContent='Abrir PDF en otra pestaña';preview.target='_blank';preview.rel='noopener';preview.hidden=true;
-    box.append(label,choose,forget,saveAs,downloadLink,preview);status.after(box);
-    let revision=0,busy=false;
-    function paint(){label.textContent=!supportsFolder?'Este navegador no permite guardar en una carpeta persistente. Usa Guardar como o abre el PDF.':atlasPdfDirectory?'Carpeta de destino: '+atlasPdfDirectory.name:'Carpeta de destino: sin seleccionar';forget.hidden=!atlasPdfDirectory||!supportsFolder;choose.hidden=!supportsFolder;}
-    function setBusy(v){busy=v;choose.disabled=v;forget.disabled=v;}
+    box.append(label,choose);status.after(box);
+    let revision=0,busy=false,ready=null,forcePicker=false;
+    const saveButton=overlay.querySelector('#atlasPdfSave,[data-save]');
+    function paint(){label.textContent=atlasPdfDirectory&&!forcePicker?'Carpeta de destino: '+atlasPdfDirectory.name:'Carpeta de destino: sin seleccionar';}
+    function setBusy(v){busy=v;choose.disabled=v;if(saveButton)saveButton.disabled=v||!ready;}
+    async function saveAs(blob,name,fallback){
+      if(!supportsSave){fallback();status.textContent='Descarga solicitada. Opera controla la ubicación de guardado.';return;}
+      const h=await window.showSaveFilePicker({suggestedName:name+'.pdf',types:[{description:'Documento PDF',accept:{'application/pdf':['.pdf']}}]});
+      const w=await h.createWritable();try{await w.write(blob);await w.close();}catch(e){try{await w.abort();}catch{}throw e;}
+      status.textContent='PDF guardado: '+h.name;
+    }
     paint();
     if(supportsFolder&&!atlasPdfDirectory){const version=revision;atlasPdfFolderDb('readonly',st=>st.get('directory')).then(h=>{if(version===revision&&h?.kind==='directory'&&!atlasPdfDirectory){atlasPdfDirectory=h;paint();}}).catch(()=>{});}
-    choose.onclick=async()=>{if(busy)return;revision++;setBusy(true);try{const h=await window.showDirectoryPicker({mode:'readwrite',id:'atlas-pdf-destination'});atlasPdfDirectory=h;paint();try{await atlasPdfFolderDb('readwrite',st=>st.put(h,'directory'));}catch{label.textContent+=' (solo esta sesión)';}}catch(e){if(e.name!=='AbortError')label.textContent='No se pudo seleccionar la carpeta. Puedes volver a intentarlo.';}finally{setBusy(false);}};
-    forget.onclick=async()=>{if(busy)return;revision++;setBusy(true);atlasPdfDirectory=null;paint();try{await atlasPdfFolderDb('readwrite',st=>st.delete('directory'));}catch{label.textContent='Descarga normal activa; no se pudo borrar la preferencia persistente.';}finally{setBusy(false);}};
-    let ready=false;
-    return {bind(blob,name,url){
-      ready=true;downloadLink.href=url;downloadLink.download=name+'.pdf';downloadLink.hidden=false;preview.href=url;preview.hidden=false;saveAs.disabled=false;
-      saveAs.onclick=async()=>{if(busy)return;if(typeof window.showSaveFilePicker!=='function'){downloadLink.click();status.textContent='Descarga solicitada. La ubicación depende del navegador; también puedes abrir el PDF y guardarlo con Ctrl+S.';return;}
-        setBusy(true);saveAs.disabled=true;try{const h=await window.showSaveFilePicker({suggestedName:name+'.pdf',types:[{description:'Documento PDF',accept:{'application/pdf':['.pdf']}}]});const w=await h.createWritable();try{await w.write(blob);await w.close();}catch(e){try{await w.abort();}catch{}throw e;}status.textContent='PDF guardado: '+h.name;}catch(e){if(e.name!=='AbortError')status.textContent='No se pudo abrir o escribir el archivo. Usa Descargar PDF directamente o Abrir PDF.';}finally{setBusy(false);saveAs.disabled=false;}};
-    },async save(blob,name,fallback){
+    choose.onclick=async()=>{if(busy)return;revision++;
+      if(!supportsFolder){forcePicker=true;paint();label.textContent=supportsSave?'Selecciona la ubicación al pulsar Guardar PDF.':'El navegador no admite elegir carpetas desde ATLAS. Guardar PDF utilizará su descarga habitual.';return;}
+      setBusy(true);try{const h=await window.showDirectoryPicker({mode:'readwrite',id:'atlas-pdf-destination'});atlasPdfDirectory=h;forcePicker=false;paint();try{await atlasPdfFolderDb('readwrite',st=>st.put(h,'directory'));}catch{label.textContent+=' (solo esta sesión)';}}
+      catch(e){if(e.name!=='AbortError'){forcePicker=true;paint();label.textContent='No se pudo acceder a la carpeta. Usa Guardar PDF para seleccionar un archivo o descargarlo.';}}finally{setBusy(false);}};
+    return {bind(blob,name,url){ready={blob,name,url};},async save(blob,name,fallback){
       if(busy)return;
-      const directory=supportsFolder?atlasPdfDirectory:null;
-      if(!directory){if(ready){saveAs.click();return;}await fallback();return;}
       setBusy(true);
       try{
+        const directory=supportsFolder&&!forcePicker?atlasPdfDirectory:null;
+        if(!directory){await saveAs(blob,name,fallback);return;}
         let permission=await directory.queryPermission({mode:'readwrite'});
         if(permission!=='granted')permission=await directory.requestPermission({mode:'readwrite'});
-        if(permission!=='granted'){status.textContent='Permiso de carpeta no concedido. Elige otra carpeta o usa descarga normal.';return;}
+        if(permission!=='granted'){forcePicker=true;paint();status.textContent='Permiso no concedido. Pulsa Guardar PDF otra vez para usar el selector de archivo.';return;}
         const base=(String(name).replace(/[. ]+$/g,'')||'DOCUMENTO').slice(0,160);
         let filename=base+'.pdf';
-        for(let i=1;;i++){
-          try{await directory.getFileHandle(filename);filename=base+' ('+i+').pdf';}
-          catch(e){if(e.name==='NotFoundError')break;throw e;}
-        }
+        for(let i=1;;i++){try{await directory.getFileHandle(filename);filename=base+' ('+i+').pdf';}catch(e){if(e.name==='NotFoundError')break;throw e;}}
         const handle=await directory.getFileHandle(filename,{create:true});
-        const writer=await handle.createWritable();
-        try{await writer.write(blob);await writer.close();}catch(e){try{await writer.abort();}catch{}throw e;}
+        const writer=await handle.createWritable();try{await writer.write(blob);await writer.close();}catch(e){try{await writer.abort();}catch{}throw e;}
         status.textContent='PDF guardado en '+directory.name+' / '+filename;
-      }catch(e){status.textContent='No se pudo guardar en la carpeta: '+e.message+'. Puedes elegir otra o usar descarga normal.';}finally{setBusy(false);}
+      }catch(e){if(e.name!=='AbortError'){if(!supportsFolder||forcePicker||!atlasPdfDirectory){fallback();status.textContent='No se pudo usar el selector. Descarga solicitada; verifica la ubicación.';}else{forcePicker=true;paint();status.textContent='No se pudo escribir en la carpeta. Pulsa Guardar PDF nuevamente o elige otra carpeta.';}}}finally{setBusy(false);}
     }};
   }
 
