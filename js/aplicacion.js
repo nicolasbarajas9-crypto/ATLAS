@@ -1339,8 +1339,8 @@
   .bm-mb-table td,.bm-mb-table th{border:1px solid #333;padding:2.2mm 1.7mm;vertical-align:middle;line-height:1.23;overflow-wrap:anywhere;font-weight:400}
   .bm-mb-table th{font-weight:700}
   .bm-mb-head td{height:20mm}
-  .bm-mb-head .bm-mb-logo{padding:1.4mm 2mm;text-align:left;width:31%}
-  .bm-mb-logo img{display:block;max-height:15mm;max-width:48mm;width:auto;height:auto;object-fit:contain;object-position:left center}
+  .bm-mb-head .bm-mb-logo{padding:2mm;text-align:center;vertical-align:middle;width:31%}
+  .bm-mb-logo img{display:block;margin:0 auto;width:42mm;height:auto;max-width:100%;max-height:22mm;object-fit:contain;object-position:center}
   .bm-mb-head .bm-mb-title{text-align:center;font-size:11px;font-weight:700;width:47%;line-height:1.3}
   .bm-mb-head .bm-mb-code{font-size:8.2px;width:22%;line-height:1.6;padding:1.5mm 2mm}
   .bm-mb-metadata td{padding:2.2mm 1.5mm;font-size:9px;height:7mm}
