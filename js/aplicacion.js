@@ -1805,12 +1805,9 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
       const download=()=>{const link=document.createElement('a');link.href=url;link.download=name+'.pdf';document.body.append(link);link.click();link.remove();};
       const save=async()=>{try{if(file&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:name});}else{download();}}catch(e){if(e.name!=='AbortError')download();}};
       if(!overlay.isConnected){URL.revokeObjectURL(url);return;}
-      folder?.bind(blob,name,url);q('atlasPdfSave').onclick=()=>folder?folder.save(blob,name,()=>download()):save();q('atlasPdfSave').disabled=false;
+      folder?.bind(blob,name,url);q('atlasPdfSave').onclick=async()=>{const button=q('atlasPdfSave');if(button.disabled)return;button.disabled=true;try{if(folder)await folder.save(blob,name,download);else await save();}finally{button.disabled=false;}};q('atlasPdfSave').disabled=false;
       status.textContent='PDF listo · '+totalPages+' página(s).';
-      // Safari puede exigir un nuevo toque para abrir su menú nativo.
-      if(folder){/* PC: wait for the user's explicit save action. */}
-      else if(navigator.userActivation?.isActive&&file&&navigator.canShare?.({files:[file]})){await save();}
-      else{download();status.textContent='PDF generado. Si no se abrió la descarga, pulsa Guardar PDF.';}
+      // El archivo solo se guarda o comparte por acción explícita del usuario.
     }catch(e){status.textContent='No se pudo generar el PDF: '+e.message;}finally{frame?.remove();}
   }
 
@@ -2391,7 +2388,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
       if(!overlay.isConnected)return;
       const blob=pdf.output('blob');if(!blob.size)throw Error('PDF vacío');url=URL.createObjectURL(blob);let file;try{file=new File([blob],name+'.pdf',{type:'application/pdf'});}catch(e){}
       const download=()=>{const a=document.createElement('a');a.href=url;a.download=name+'.pdf';document.body.append(a);a.click();a.remove();};
-      folder?.bind(blob,name,url);save.onclick=async()=>{if(folder){await folder.save(blob,name,()=>download());return;}try{if(file&&navigator.canShare?.({files:[file]}))await navigator.share({files:[file],title:name});else download();}catch(e){if(e.name!=='AbortError')download();}};
+      folder?.bind(blob,name,url);save.onclick=async()=>{if(save.disabled)return;save.disabled=true;try{if(folder){await folder.save(blob,name,download);return;}try{if(file&&navigator.canShare?.({files:[file]}))await navigator.share({files:[file],title:name});else download();}catch(e){if(e.name!=='AbortError')download();}}finally{save.disabled=false;}};
       save.disabled=false;status.textContent='PDF listo · '+pages.length+' página(s).';
     }catch(e){status.textContent='No se pudo generar el PDF: '+e.message;}finally{frame?.remove();}
   }
