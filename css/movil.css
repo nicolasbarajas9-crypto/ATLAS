@@ -37,3 +37,17 @@ button,.btn,.bm-btn,.mobile-menu,.bm-tab,.sig-clear-btn{min-height:44px;touch-ac
 #tipoMantenimientoGroup .radio-option:last-child{grid-column:auto!important;}
 #tipoMantenimientoGroup .radio-option{width:100%!important;margin:0!important;align-self:stretch;}
 }
+
+/* R16.2: compact mobile header; retain both logos, tagline and account controls. */
+@media screen and (max-width:700px){
+.shell > header.topbar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:8px 12px!important;padding:12px 14px!important;align-items:center!important;}
+.shell > header.topbar .hero-brandmark{grid-row:1!important;grid-column:1!important;width:118px!important;}
+.shell > header.topbar .account-control{grid-row:1!important;grid-column:2!important;justify-self:end;min-width:0!important;gap:5px!important;flex-wrap:wrap;}
+.shell > header.topbar .account-name{font-size:12px!important;}
+.shell > header.topbar .account-role{font-size:11px!important;}
+.shell > header.topbar .tagline{grid-row:2!important;grid-column:1/-1!important;font-size:11px!important;line-height:1.35!important;}
+.shell > header.topbar .partner-badge{grid-row:3!important;grid-column:1/-1!important;padding:5px 8px!important;gap:6px!important;}
+.shell > header.topbar .partner-badge span{font-size:10px!important;}
+.shell > header.topbar .partner-badge img{max-width:82px!important;max-height:24px!important;object-fit:contain!important;}
+}
+@media screen and (max-width:350px){.shell > header.topbar .hero-brandmark{width:96px!important;}.shell > header.topbar{gap:6px!important;padding:10px!important;}}
