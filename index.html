@@ -18,19 +18,19 @@ Se conservan los reportes históricos y los archivos XLSX originales de referenc
 <link rel="stylesheet" id="bm-rut-styles" href="css/rut.css">
 <meta name="theme-color" content="#0B1F33"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" id="atlas-mobile-v6" href="css/movil.css?v=16.4"><link rel="stylesheet" id="atlas-v62-print-fill" href="css/impresion-correctivo.css">
 <link rel="stylesheet" id="atlas-v63-report-polish" href="css/reportes.css">
-<link rel="stylesheet" id="atlas-invima-style" href="css/invima.css"><link rel="stylesheet" href="css/cronograma.css"><link rel="stylesheet" href="css/estados-cronograma.css"><style id="atlas-r164-mobile-header">
+<link rel="stylesheet" id="atlas-invima-style" href="css/invima.css"><link rel="stylesheet" href="css/cronograma.css"><link rel="stylesheet" href="css/estados-cronograma.css"><style id="atlas-r165-mobile-header">
 @media screen and (max-width:700px){
-.shell > header.topbar{display:grid!important;grid-template-areas:none!important;grid-template-columns:minmax(88px,112px) minmax(0,1fr)!important;grid-template-rows:auto auto auto!important;grid-auto-rows:auto!important;align-items:center!important;align-content:start!important;height:auto!important;min-height:0!important;max-height:none!important;gap:8px 10px!important;padding:12px 14px!important;}
-.shell > header.topbar .hero-brandmark{grid-area:1/1/2/2!important;position:static!important;inset:auto!important;transform:none!important;height:auto!important;min-height:0!important;max-height:76px!important;width:100%!important;max-width:112px!important;align-self:center!important;}
-.shell > header.topbar .hero-brandmark img{display:block!important;width:100%!important;height:auto!important;max-height:76px!important;object-fit:contain!important;}
-.shell > header.topbar .account-control{grid-area:1/2/2/3!important;position:static!important;inset:auto!important;align-self:center!important;display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;justify-content:space-between!important;min-height:0!important;height:auto!important;max-height:none!important;min-width:0!important;width:100%!important;max-width:100%!important;margin:0!important;padding:7px!important;gap:5px!important;}
-.shell > header.topbar .account-info{display:flex!important;flex:1 1 90px!important;align-items:center!important;min-width:0!important;height:auto!important;min-height:0!important;gap:6px!important;}
-.shell > header.topbar .account-avatar{flex:0 0 30px!important;width:30px!important;height:30px!important;}
-.shell > header.topbar .account-text{display:block!important;min-width:0!important;width:auto!important;height:auto!important;min-height:0!important;}
+.shell > header.topbar{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:8px!important;height:auto!important;min-height:0!important;max-height:none!important;padding:12px 14px!important;}
+.shell > header.topbar .hero-brandmark{order:0;position:relative!important;inset:auto!important;transform:none!important;align-self:flex-start!important;width:120px!important;height:64px!important;max-height:64px!important;min-height:0!important;margin:0!important;}
+.shell > header.topbar .hero-brandmark img{width:100%!important;height:64px!important;object-fit:contain!important;}
+.shell > header.topbar .account-control{order:1;position:relative!important;inset:auto!important;display:flex!important;flex-flow:row nowrap!important;align-items:center!important;justify-content:space-between!important;align-self:stretch!important;min-width:0!important;width:auto!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0!important;padding:6px 9px!important;gap:8px!important;}
+.shell > header.topbar .account-info{display:flex!important;flex:1 1 auto!important;align-items:center!important;min-width:0!important;min-height:0!important;height:auto!important;gap:7px!important;}
+.shell > header.topbar .account-avatar{width:32px!important;height:32px!important;flex:0 0 32px!important;}
+.shell > header.topbar .account-text{display:block!important;min-width:0!important;height:auto!important;min-height:0!important;}
 .shell > header.topbar .account-name,.shell > header.topbar .account-role{display:block!important;height:auto!important;min-height:0!important;line-height:1.25!important;white-space:normal!important;overflow-wrap:anywhere!important;}
-.shell > header.topbar #btnLogout{flex:0 0 auto!important;min-width:0!important;max-width:100%!important;min-height:44px!important;padding:6px 9px!important;font-size:11px!important;white-space:normal!important;}
-.shell > header.topbar .tagline{grid-area:2/1/3/3!important;min-height:0!important;}
-.shell > header.topbar .partner-badge{grid-area:3/1/4/3!important;min-height:0!important;height:auto!important;}
+.shell > header.topbar #btnLogout{flex:0 0 auto!important;min-width:0!important;width:auto!important;min-height:44px!important;padding:6px 10px!important;font-size:11px!important;}
+.shell > header.topbar .tagline{order:2;width:auto!important;max-width:none!important;margin:0!important;font-size:12px!important;line-height:1.35!important;}
+.shell > header.topbar .partner-badge{order:3;min-height:0!important;height:auto!important;margin:0!important;}
 }
 </style></head>
 <body class="login-locked">
@@ -427,6 +427,6 @@ Se conservan los reportes históricos y los archivos XLSX originales de referenc
 
 <script src="js/aplicacion.js?v=16.3"></script>
 <script src="js/archivos-originales.js"></script>
-<script id="atlas-mobile-v6-script" src="js/movil.js?v=15.2"></script><script src="js/invima-movil.js?v=16.4"></script>
+<script id="atlas-mobile-v6-script" src="js/movil.js?v=15.2"></script><script src="js/invima-movil.js?v=16.5"></script>
 <script src="js/backup.js"></script>
 </body></html>
