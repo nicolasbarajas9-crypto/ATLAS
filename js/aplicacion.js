@@ -2401,7 +2401,60 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
       document.getElementById('bmCatalogInfo').textContent='Marca o modelo modificado. Los datos específicos heredados se han retirado; verifica y completa los datos del equipo.';
     });
 
-    if(nameInput&&!nameInput.hasAttribute('list')){const equipmentOptions=document.createElement('datalist');equipmentOptions.id='atlasEquipmentTypeSuggestions';equipmentOptions.innerHTML=BM_CHECKLIST_TEMPLATES.map(t=>`<option value="${bmE(t.equipment)}"></option>`).join('');document.getElementById('bmEquipoForm').appendChild(equipmentOptions);nameInput.setAttribute('list',equipmentOptions.id);}
+    // Autocompletado propio: compatible con Safari móvil, sin depender de datalist.
+    if(nameInput){
+      nameInput.removeAttribute('list');nameInput.setAttribute('autocomplete','off');
+      nameInput.setAttribute('aria-autocomplete','list');nameInput.setAttribute('aria-controls','atlasEquipmentMatches');
+      nameInput.setAttribute('aria-expanded','false');
+      const suggestions=document.createElement('div');
+      suggestions.id='atlasEquipmentMatches';suggestions.hidden=true;
+      suggestions.style.cssText='margin-top:5px;border:1px solid #b7cfd3;border-radius:9px;background:#fff;max-height:240px;overflow-y:auto;position:relative;z-index:2;';
+      nameInput.insertAdjacentElement('afterend',suggestions);
+      const searchNorm=v=>bmCheckNorm(v).replace(/\b(?:RAYOS?\s*X|RX|RADIOGRAFIA)\b/g,'RX');
+      const searchAliases={
+        'RAYOS X PERIAPICAL':'RX NORMAL FIJO INTRAORAL PERIAPICAL',
+        'RAYOS X PORTATIL':'RX PORTATIL MOVIL',
+        'RAYOS X PANORAMICO':'RX PANORAMICO PANORAMICA',
+        'TOMOGRAFO':'RX TOMOGRAFIA CBCT 3D',
+        'SENSOR RADIOGRAFICO DIGITAL':'RADIOVISIOGRAFO SENSOR RX DIGITAL',
+        'DIGITALIZADOR RX':'ESCANER PLACAS DIGITALIZADOR RX',
+        'BOMBA DE SUCCION PORTATIL':'SUCCION PORTATIL',
+        'TERMOFORMADORA':'STAR VAC',
+        'AEROPULIDOR':'PROFIJET PROFY JET'
+      };
+      const labelFor=t=>({'RAYOS X PERIAPICAL':'RX periapical (fijo / normal)','RAYOS X PORTATIL':'RX portátil','RAYOS X PANORAMICO':'RX panorámico'})[t]||t;
+      function closeMatches(){suggestions.hidden=true;nameInput.setAttribute('aria-expanded','false');}
+      function chooseEquipment(t){
+        nameInput.value=t;typeSelect.value=t;refreshTypeModels();
+        closeMatches();nameInput.dispatchEvent(new Event('input',{bubbles:true}));closeMatches();
+        document.getElementById('bmCatalogInfo').textContent='Equipo seleccionado. Elige un modelo de referencia o diligencia marca y modelo.';
+      }
+      function showMatches(){
+        const query=searchNorm(nameInput.value);
+        suggestions.replaceChildren();
+        if(!query){closeMatches();return;}
+        const tokens=query.split(' ').filter(Boolean);
+        const matches=[...availableTypes].filter(t=>t&&tokens.every(word=>searchNorm(t+' '+(searchAliases[t]||'')).includes(word))).sort((a,b)=>{
+          const score=t=>searchNorm(t).startsWith(query)?0:1;
+          return score(a)-score(b)||a.localeCompare(b,'es');
+        }).slice(0,12);
+        if(!matches.length){closeMatches();return;}
+        for(const t of matches){
+          const button=document.createElement('button');button.type='button';button.textContent=labelFor(t);
+          button.style.cssText='display:block;width:100%;text-align:left;padding:12px;border:0;border-bottom:1px solid #e1ecee;background:white;color:#18394d;font:inherit;cursor:pointer;';
+          button.addEventListener('pointerdown',e=>e.preventDefault());
+          button.addEventListener('click',()=>chooseEquipment(t));
+          suggestions.appendChild(button);
+        }
+        suggestions.hidden=false;nameInput.setAttribute('aria-expanded','true');
+      }
+      nameInput.addEventListener('input',showMatches);
+      nameInput.addEventListener('focus',showMatches);
+      nameInput.addEventListener('keydown',e=>{if(e.key==='Escape')closeMatches();if(e.key==='ArrowDown'&&!suggestions.hidden){e.preventDefault();suggestions.querySelector('button')?.focus();}});
+      equipForm.addEventListener('focusout',e=>{if(e.target===nameInput||suggestions.contains(e.target)){if(e.relatedTarget!==nameInput&&!suggestions.contains(e.relatedTarget))closeMatches();}});
+      typeSelect.addEventListener('change',closeMatches);
+      modelSelect.addEventListener('change',closeMatches);
+    }
     if(locInput){
       const choices=document.createElement('datalist');choices.id='bmCategorySuggestions';
       choices.innerHTML=BM_GROUPS.map(x=>`<option value="${bmE(x)}"></option>`).join('');
