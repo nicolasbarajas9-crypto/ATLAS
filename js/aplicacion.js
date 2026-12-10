@@ -2236,8 +2236,8 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     try{localStorage.setItem('bm-catalog-models-v1',JSON.stringify(custom));toast('Modelo guardado para futuros equipos');}
     catch(e){toast('No se pudo guardar en la biblioteca local');}
   }
-  function bmApplyCatalogToForm(form,modelKey){
-    const model=bmModelLibrary().find(x=>x._key===modelKey);if(!model)return;
+  function bmApplyCatalogToForm(form,modelKey,library=bmModelLibrary()){
+    const model=library.find(x=>x._key===modelKey);if(!model)return;
     let filled=0;for(const k of bmModelFields){const input=form.elements.namedItem(k);if(!input)continue;const v=model[k];if(v!==undefined&&v!==null&&String(v).trim()!==''){input.value=String(v);filled++;}}
     const note=document.getElementById('bmCatalogInfo');if(note)note.textContent=`${filled} datos de referencia completados desde ${model._source}. Verifica INVIMA y datos técnicos antes de emitir la hoja de vida; su vigencia no se comprueba automáticamente.`;
   }
@@ -2332,6 +2332,75 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     // El usuario puede escoger su ubicación; al cambiar el tipo se propone el grupo correcto.
     const locInput=document.querySelector('#bmEquipoForm [name="ubicacion"]');
     const nameInput=document.querySelector('#bmEquipoForm [name="nombre"]');
+    // R16.6: selección por tipo, independiente de la marca y del cliente.
+    const equipForm=document.getElementById('bmEquipoForm');
+    const modelSelect=document.getElementById('bmCatalogSelect');
+    const typeLabel=document.createElement('label');
+    typeLabel.innerHTML='<b>Elegir tipo de equipo</b><select id="bmEquipmentTypeSelect"><option value="">Seleccionar equipo…</option></select><small>Elige el equipo; la marca, modelo y demás campos se pueden editar.</small>';
+    modelSelect.closest('label').before(typeLabel);
+    const typeSelect=typeLabel.querySelector('select');
+    const library=bmModelLibrary().map(m=>({...m}));
+    const allowedModelFields=bmModelFields.filter(k=>!['manifiesto','noRequiere','permisoComercializacion','periodo'].includes(k));
+    const known=new Set(library.map(m=>m._key));
+    const availableTypes=new Set(BM_CHECKLIST_TEMPLATES.map(t=>bmCanonicalEquipmentType(t.categoryType||t.equipment)));
+    // Los modelos guardados en los clientes se reutilizan como referencia; nunca se copian
+    // series, códigos internos, fotografías, firmas, historial ni identificación del cliente.
+    const currentEquipmentSets=await Promise.all(state.clients.map(client=>bmEquipments(client.id).catch(()=>[])));
+    if(document.getElementById('bmEquipoForm')!==equipForm)return;
+    for(const items of currentEquipmentSets)for(const item of items){
+      if(!item.nombre)continue;
+      availableTypes.add(bmCanonicalEquipmentType(item.nombre));
+      if(!item.marca||!item.modelo)continue;
+      const entry=Object.fromEntries(allowedModelFields.map(k=>[k,item[k]??'']));
+      const key=bmModelKey(entry);
+      if(!known.has(key)){known.add(key);library.push({...entry,_key:key,_source:'Modelo de equipo registrado · verificar datos'});}
+    }
+    for(const m of library)if(m.nombre)availableTypes.add(bmCanonicalEquipmentType(m.nombre));
+    for(const type of [...availableTypes].filter(Boolean).sort((a,b)=>a.localeCompare(b,'es')))typeSelect.add(new Option(type,type));
+    const existingType=bmCanonicalEquipmentType(nameInput?.value||'');
+    if(existingType&&!availableTypes.has(existingType))typeSelect.add(new Option(existingType,existingType));
+    typeSelect.value=existingType;
+    function refreshTypeModels(){
+      const type=typeSelect.value;
+      const models=library.filter(m=>!type||bmCanonicalEquipmentType(m.nombre)===type).sort((a,b)=>(a.marca+' '+a.modelo).localeCompare(b.marca+' '+b.modelo,'es'));
+      modelSelect.replaceChildren(new Option('Seleccionar marca y modelo (opcional)…',''));
+      for(const m of models)modelSelect.add(new Option(m.marca+' · '+m.modelo+' — '+(m.nombre||'Equipo'),m._key));
+    }
+    refreshTypeModels();
+    typeSelect.addEventListener('change',()=>{
+      const type=typeSelect.value;
+      if(type&&nameInput){nameInput.value=type;nameInput.dispatchEvent(new Event('input',{bubbles:true}));}
+      refreshTypeModels();
+      document.getElementById('bmCatalogInfo').textContent='Tipo seleccionado. Puedes escoger un modelo de referencia o diligenciar tu propia marca y modelo.';
+    });
+    nameInput?.addEventListener('change',()=>{
+      const type=bmCanonicalEquipmentType(nameInput.value);
+      if(type&&!Array.from(typeSelect.options).some(o=>o.value===type))typeSelect.add(new Option(type,type));
+      typeSelect.value=type;refreshTypeModels();
+    });
+    let importedModel=null;
+    modelSelect.addEventListener('change',()=>{
+      importedModel=library.find(m=>m._key===modelSelect.value)||null;
+      if(!importedModel)return;
+      bmApplyCatalogToForm(equipForm,modelSelect.value,library);
+      if(typeSelect.value&&nameInput)nameInput.value=typeSelect.value;
+      // Los identificadores de importación no deben heredarse entre equipos.
+      const manifest=equipForm.elements.namedItem('manifiesto');if(manifest&&importedModel.manifiesto)manifest.value='';
+    });
+    for(const key of ['marca','modelo'])equipForm.elements.namedItem(key)?.addEventListener('change',()=>{
+      if(!importedModel)return;
+      const brand=equipForm.elements.namedItem('marca')?.value;
+      const model=equipForm.elements.namedItem('modelo')?.value;
+      if(bmNorm(brand)===bmNorm(importedModel.marca)&&bmNorm(model)===bmNorm(importedModel.modelo))return;
+      for(const k of bmModelFields){
+        if(['nombre','marca','modelo','descripcion'].includes(k))continue;
+        const el=equipForm.elements.namedItem(k);
+        if(el&&String(el.value)===String(importedModel[k]??''))el.value='';
+      }
+      importedModel=null;modelSelect.value='';
+      document.getElementById('bmCatalogInfo').textContent='Marca o modelo modificado. Los datos específicos heredados se han retirado; verifica y completa los datos del equipo.';
+    });
+
     if(nameInput&&!nameInput.hasAttribute('list')){const equipmentOptions=document.createElement('datalist');equipmentOptions.id='atlasEquipmentTypeSuggestions';equipmentOptions.innerHTML=BM_CHECKLIST_TEMPLATES.map(t=>`<option value="${bmE(t.equipment)}"></option>`).join('');document.getElementById('bmEquipoForm').appendChild(equipmentOptions);nameInput.setAttribute('list',equipmentOptions.id);}
     if(locInput){
       const choices=document.createElement('datalist');choices.id='bmCategorySuggestions';
@@ -2360,7 +2429,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     }
     const actions=form.querySelector('.bm-actions');
     actions.insertAdjacentHTML('beforebegin','<label class="bm-erp-check"><input id="bmSaveModelTemplate" type="checkbox"> Guardar también los datos comunes de marca y modelo en la biblioteca para próximos registros</label>');
-    document.getElementById('bmCatalogSelect').addEventListener('change',e=>bmApplyCatalogToForm(document.getElementById('bmEquipoForm'),e.target.value));
+    // El selector por tipo gestiona los modelos de referencia.
     document.getElementById('bmPhotoInput').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith('image/')){toast('Selecciona una imagen');return;}try{bmPhotoDraft=await compressImage(file,720,.63);const img=document.getElementById('bmPhotoPreview');img.src=bmPhotoDraft;img.style.display='block';}catch(err){toast('Error al procesar fotografía');}});
     document.getElementById('bmEquipoForm').addEventListener('submit',async e=>{e.preventDefault();const form=new FormData(e.currentTarget);const data={};bmFields.forEach(([k])=>data[k]=String(form.get(k)||'').trim());if(!data.nombre){toast('El nombre del equipo es obligatorio');return;}const array=await bmEquipments(bmCurrentClient);let old=array.find(x=>x.id===bmSelectedEquipment);const identity=old?{id:old.id,codigo:old.codigo}:{id:uid(),codigo:'EQ-'+String(Date.now()).slice(-7)};const updated={...old,...identity,...data,serie:bmIsNA(data.serie)?'N/A':data.serie,periodo:Number(data.periodo)||0,foto:bmPhotoDraft};if(!data.ubicacion||bmNormal(data.ubicacion)==='SIN CLASIFICAR')updated.ubicacion=bmInferLocation(updated)||data.ubicacion||'SIN CLASIFICAR';if(old){array.splice(array.findIndex(x=>x.id===old.id),1,updated);}else array.push(updated);const ok=await bmSaveEquipments(bmCurrentClient,array);if(!ok){document.getElementById('bmFormStatus').textContent='No se pudo guardar. Verifica espacio/almacenamiento local.';return;}if(document.getElementById('bmSaveModelTemplate')?.checked)bmCatalogSaveModel(updated);toast('Equipo guardado');await bmShowEquipment(updated.id);});
   }
