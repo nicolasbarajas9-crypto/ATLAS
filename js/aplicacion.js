@@ -2342,6 +2342,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     const library=bmModelLibrary().map(m=>({...m}));
     const allowedModelFields=bmModelFields.filter(k=>!['manifiesto','noRequiere','permisoComercializacion','periodo'].includes(k));
     const known=new Set(library.map(m=>m._key));
+    const existingSheets=[];
     const availableTypes=new Set(BM_CHECKLIST_TEMPLATES.map(t=>bmCanonicalEquipmentType(t.categoryType||t.equipment)));
     // Los modelos guardados en los clientes se reutilizan como referencia; nunca se copian
     // series, códigos internos, fotografías, firmas, historial ni identificación del cliente.
@@ -2353,18 +2354,34 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
       if(!item.marca||!item.modelo)continue;
       const entry=Object.fromEntries(allowedModelFields.map(k=>[k,item[k]??'']));
       const key=bmModelKey(entry);
+      existingSheets.push({...entry,_key:'sheet:'+existingSheets.length,_source:'Hoja de vida registrada · verificar datos'});
       if(!known.has(key)){known.add(key);library.push({...entry,_key:key,_source:'Modelo de equipo registrado · verificar datos'});}
+
     }
     for(const m of library)if(m.nombre)availableTypes.add(bmCanonicalEquipmentType(m.nombre));
     for(const type of [...availableTypes].filter(Boolean).sort((a,b)=>a.localeCompare(b,'es')))typeSelect.add(new Option(type,type));
     const existingType=bmCanonicalEquipmentType(nameInput?.value||'');
     if(existingType&&!availableTypes.has(existingType))typeSelect.add(new Option(existingType,existingType));
     typeSelect.value=existingType;
+    const reuseLabel=document.createElement('label');
+    reuseLabel.innerHTML='<b>Usar hoja de vida existente</b><select id="bmReuseLifeSheet"><option value="">Seleccionar hoja de vida…</option></select><small>Copia los datos técnicos del equipo, no la serie, foto ni historial.</small>';
+    modelSelect.closest('label').after(reuseLabel);
+    const reuseSelect=reuseLabel.querySelector('select');
+    const safeFields=bmModelFields.filter(k=>!['manifiesto','periodo'].includes(k));
+    const referenceSheets=[...existingSheets,...library];
+    function refreshReuseSheets(){
+      const type=typeSelect.value;
+      reuseSelect.replaceChildren(new Option('Seleccionar hoja de vida…',''));
+      const matches=referenceSheets.filter(m=>m.nombre&&(!type||bmCanonicalEquipmentType(m.nombre)===type));
+      matches.sort((a,b)=>(a.marca+' '+a.modelo).localeCompare(b.marca+' '+b.modelo,'es'));
+      for(const m of matches)reuseSelect.add(new Option([m.nombre,m.marca,m.modelo].filter(Boolean).join(' · ')+' — '+(m._key.startsWith('sheet:')?'Hoja registrada':'Biblioteca'),m._key));
+    }
     function refreshTypeModels(){
       const type=typeSelect.value;
       const models=library.filter(m=>!type||bmCanonicalEquipmentType(m.nombre)===type).sort((a,b)=>(a.marca+' '+a.modelo).localeCompare(b.marca+' '+b.modelo,'es'));
       modelSelect.replaceChildren(new Option('Seleccionar marca y modelo (opcional)…',''));
       for(const m of models)modelSelect.add(new Option(m.marca+' · '+m.modelo+' — '+(m.nombre||'Equipo'),m._key));
+      refreshReuseSheets();
     }
     refreshTypeModels();
     typeSelect.addEventListener('change',()=>{
@@ -2379,6 +2396,24 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
       typeSelect.value=type;refreshTypeModels();
     });
     let importedModel=null;
+    reuseSelect.addEventListener('change',()=>{
+      const source=referenceSheets.find(m=>m._key===reuseSelect.value);
+      if(!source)return;
+      const chosenType=bmCanonicalEquipmentType(source.nombre);
+      if(!chosenType)return;
+      if(eq&&!window.confirm('¿Usar esta referencia para actualizar los datos técnicos del equipo actual?')){reuseSelect.value='';return;}
+      importedModel=source;
+      for(const k of safeFields){
+        const field=equipForm.elements.namedItem(k);
+        if(field)field.value=String(source[k]??'');
+      }
+      if(nameInput){nameInput.value=chosenType;}
+      if(Array.from(typeSelect.options).some(o=>o.value===chosenType))typeSelect.value=chosenType;
+      // No se toca la identidad, serie, ubicación, fotografía, fechas ni historial del destino.
+      modelSelect.value='';
+      document.getElementById('bmCatalogInfo').textContent='Hoja de vida reutilizada. Confirma los datos técnicos e INVIMA, agrega la serie y fotografía del nuevo equipo. La hoja original no se modifica.';
+    });
+
     modelSelect.addEventListener('change',()=>{
       importedModel=library.find(m=>m._key===modelSelect.value)||null;
       if(!importedModel)return;
@@ -2397,7 +2432,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
         const el=equipForm.elements.namedItem(k);
         if(el&&String(el.value)===String(importedModel[k]??''))el.value='';
       }
-      importedModel=null;modelSelect.value='';
+      importedModel=null;modelSelect.value='';reuseSelect.value='';
       document.getElementById('bmCatalogInfo').textContent='Marca o modelo modificado. Los datos específicos heredados se han retirado; verifica y completa los datos del equipo.';
     });
 
