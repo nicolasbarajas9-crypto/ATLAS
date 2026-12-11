@@ -2384,6 +2384,23 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     const reuseSelect=reuseLabel.querySelector('select');
     const safeFields=bmModelFields.filter(k=>!['manifiesto','periodo'].includes(k));
     const referenceSheets=library;
+    const commonLabel=document.createElement('label');
+    commonLabel.innerHTML='<b>Aprovechar información común del equipo</b><button type="button" class="bm-btn ghost" id="bmUseCommonType">Cargar descripción base del tipo</button><small>Para marcas o modelos nuevos. No asigna valores técnicos, riesgo ni INVIMA de otros modelos.</small>';
+    reuseLabel.after(commonLabel);
+    commonLabel.querySelector('button').addEventListener('click',()=>{
+      const type=typeSelect.value||bmCanonicalEquipmentType(nameInput?.value||'');
+      if(!type){toast('Selecciona primero el tipo de equipo');return;}
+      const candidates=library.filter(m=>bmCanonicalEquipmentType(m.nombre)===type&&String(m.descripcion||'').trim());
+      if(!candidates.length){toast('No hay descripción documental para este tipo');return;}
+      const field=equipForm.elements.namedItem('descripcion');
+      if(field&&!String(field.value||'').trim()){
+        const descriptions=candidates.map(m=>String(m.descripcion).trim());
+        const first=descriptions[0];
+        if(descriptions.every(v=>bmNorm(v)===bmNorm(first)))field.value=first;
+        else{field.value='Equipo biomédico: '+type+'.';}
+      }
+      document.getElementById('bmCatalogInfo').textContent='Base del tipo aplicada. Completa o confirma los datos específicos del nuevo modelo.';
+    });
     function loadReference(source){
       importedModel=source;
       for(const k of allowedModelFields){
