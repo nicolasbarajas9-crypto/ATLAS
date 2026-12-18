@@ -15,3 +15,39 @@
 .bm-batch-item{width:100%;border:1px solid #cbdadd;background:#fff;border-radius:7px;text-align:left;padding:9px 10px;margin:5px 0;cursor:pointer}.bm-batch-item.active{border-color:#0b7a79;background:#eaf5f5}.bm-batch-item strong{display:block;color:#153a49;font-size:12px}.bm-batch-item small{font-size:11px;color:#637985}.bm-batch-layout{display:grid;grid-template-columns:minmax(180px,235px) minmax(0,1fr);gap:15px}
 .bm-batch-side{max-height:60vh;overflow:auto}.bm-batch-editor{border:1px solid #d2e0e1;border-radius:10px;padding:14px;min-width:0;max-height:63vh;overflow:auto}.bm-batch-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.bm-batch-fields label{min-width:0}.bm-batch-editor .bm-batch-check-table{width:100%;border-collapse:collapse;font-size:12px;margin:10px 0}.bm-batch-check-table th,.bm-batch-check-table td{border:1px solid #b8c9cc;padding:5px;text-align:left}.bm-batch-check-table th{background:#edf3f4}.bm-batch-check-table select{width:98px;padding:5px}.bm-batch-photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:9px 0}.bm-batch-photos img{width:100%;height:90px;object-fit:contain;border:1px solid #cbdadd;background:#f9fbfb}.bm-batch-error{color:#9c2b25;font-size:12px}.bm-batch-panel-heading{font-weight:700;font-size:13px;margin:12px 0 4px}
 @media(max-width:700px){.bm-batch-layout{grid-template-columns:1fr}.bm-batch-side{max-height:140px}.bm-batch-fields{grid-template-columns:1fr 1fr}.bm-batch-modal{max-height:98vh}.bm-batch-body{padding:12px}.bm-batch-check-table{font-size:10px}.bm-batch-photos img{height:72px}}
+
+/* R17.1 — una pantalla por equipo */
+.bm-batch-backdrop [hidden]{display:none!important}
+.bm-batch-backdrop .bm-batch-layout{display:block}
+.bm-batch-backdrop .bm-batch-side,.bm-batch-backdrop .bm-batch-editor{max-height:none;overflow:visible}
+.bm-batch-backdrop:not(.lotFocus) #batchEditor,.lotFocus .bm-batch-side,.lotFocus #batchContent>.bm-batch-toolbar,.lotFocus .bm-batch-controls,.lotFocus #batchManual,.lotFocus #batchHint,.lotFocus .bm-batch-head small{display:none!important}
+.lotRow{display:flex;align-items:center;gap:12px}
+.lotRow input,.bm-batch-toolbar input[type=checkbox]{width:24px;height:24px;flex-shrink:0;accent-color:#06746e}
+.lotRow small,.lotRow strong{display:block;font-size:15px!important;line-height:1.5;overflow-wrap:anywhere}
+.lotFocus{padding:0}
+.lotFocus .bm-batch-modal{height:100dvh;max-height:100dvh;border-radius:0}
+.lotDialog{width:min(92vw,560px);box-sizing:border-box;border:none;border-radius:16px;padding:18px;color:#153a49;max-height:92dvh}
+.lotDialog::backdrop{background:#082632bc}
+.lotDialog canvas{width:100%;display:block;background:white;touch-action:none;border:1px solid #668b94;border-radius:10px;margin-top:12px}
+.lotReview{max-height:28dvh;overflow:auto;white-space:pre-line;overflow-wrap:anywhere}
+.lotReview summary{padding:9px 0;cursor:pointer;border-bottom:1px solid #d3dfdf}
+.lotDialog button{border:none;background:#086d68;color:white;padding:10px;border-radius:8px;margin:3px}
+.bm-batch-modal button,.lotDialog button,.bm-batch-modal select,.bm-batch-modal input:not([type=checkbox]){min-height:46px}
+@media(max-width:740px){
+.bm-batch-backdrop{padding:0}
+.bm-batch-backdrop .bm-batch-modal{height:100dvh;max-height:100dvh;border-radius:0}
+.bm-batch-modal .bm-batch-head{padding:10px;gap:6px;flex-shrink:0}
+.bm-batch-head h2{font-size:16px}
+.bm-batch-modal .bm-batch-body{padding:10px 12px calc(28px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+.bm-batch-modal .bm-batch-editor{border:0;padding:0}
+.bm-batch-modal .bm-batch-fields{grid-template-columns:minmax(0,1fr)}
+.bm-batch-modal :is(input,select,textarea,button,label){font-size:16px!important;max-width:100%;box-sizing:border-box}
+.bm-batch-modal .bm-batch-controls>*{flex:1 1 135px}
+.bm-batch-check-table thead{display:none}
+.bm-batch-check-table :is(tbody,tr,td){display:block;border:0;font-size:16px;line-height:1.4;overflow-wrap:anywhere}
+.bm-batch-check-table tr{padding:8px;margin:10px 0;background:#f1f7f7;border-radius:10px}
+.bm-batch-modal .bm-batch-check-table select{width:100%}
+.bm-batch-modal .bm-batch-toolbar button{flex:1 1 135px;white-space:normal}
+.bm-batch-modal #batchEditor .bm-batch-toolbar:last-of-type{position:sticky;bottom:0;background:white;padding:8px 0}
+}
+@media(max-width:740px){.bm-batch-modal #batchEditor .atlas-table-scroll>table.bm-batch-check-table{min-width:0!important;width:100%;table-layout:fixed;display:block}.bm-batch-modal #batchEditor .bm-batch-check-table tbody{width:100%}}
