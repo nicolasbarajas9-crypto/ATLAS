@@ -1477,7 +1477,7 @@
     const safeText='Antes de realizar cualquier tipo de intervención desconecte el cable de alimentación del equipo y asegúrese de que el dispositivo no se encuentre conectado a una toma de corriente alterna o con batería.';
     let report=`<section class="bm-mb-page bm-mb-report"><div class="bm-mb-section">
       <table class="bm-mb-table bm-mb-head"><tr><td class="bm-mb-logo">${docLogo?`<img src="${docLogo}" alt="MB Equipos Biomédicos">`:'MB Equipos Biomédicos'}</td><td class="bm-mb-title">LISTA DE CHEQUEO<br>MANTENIMIENTO PREVENTIVO</td><td class="bm-mb-code"><b>CÓD.</b> ${e(cl.formCode||'GT-FO-008 V00')}<br>Vigencia de referencia: 2027<br>Página 1 de ${inlinePossible?1:(actualPhotos.length?1+Math.ceil(actualPhotos.length/6):1)}</td></tr></table>
-      <table class="bm-mb-table bm-mb-metadata"><colgroup><col style="width:14%"><col style="width:18%"><col style="width:17%"><col style="width:18%"><col style="width:16%"><col style="width:17%"></colgroup><tr><td class="bm-mb-k">FECHA</td><td>${date}</td><td class="bm-mb-k">HORA ENTRADA</td><td>${clear(record.horaEntrada)}</td><td class="bm-mb-k">HORA SALIDA</td><td>${clear(record.horaSalida)}</td></tr><tr><td class="bm-mb-k">N.º SERVICIO</td><td>${clear(record.numero)}</td><td class="bm-mb-k">ENTIDAD</td><td colspan="3">${clear(clientName)}</td></tr><tr><td class="bm-mb-k">CIUDAD</td><td>${clear(cn.ciudad)}</td><td class="bm-mb-k">EQUIPO</td><td>${clear(record.nombreEquipo)}</td><td class="bm-mb-k">MARCA</td><td>${clear(record.marca)}</td></tr><tr><td class="bm-mb-k">MODELO</td><td colspan="2">${clear(record.modelo)}</td><td class="bm-mb-k">SERIE</td><td colspan="2">${clear(record.serie||'N/A')}</td></tr></table>
+      <table class="bm-mb-table bm-mb-metadata"><colgroup><col style="width:14%"><col style="width:18%"><col style="width:17%"><col style="width:18%"><col style="width:16%"><col style="width:17%"></colgroup><tr><td class="bm-mb-k">FECHA</td><td>${date}</td><td class="bm-mb-k">HORA ENTRADA</td><td>${clear(record.horaEntrada)}</td><td class="bm-mb-k">HORA SALIDA</td><td>${clear((record.fechaSalida&&record.fechaSalida!==record.fecha?record.fechaSalida+' ':'')+(record.horaSalida||''))}</td></tr><tr><td class="bm-mb-k">N.º SERVICIO</td><td>${clear(record.numero)}</td><td class="bm-mb-k">ENTIDAD</td><td colspan="3">${clear(clientName)}</td></tr><tr><td class="bm-mb-k">CIUDAD</td><td>${clear(cn.ciudad)}</td><td class="bm-mb-k">EQUIPO</td><td>${clear(record.nombreEquipo)}</td><td class="bm-mb-k">MARCA</td><td>${clear(record.marca)}</td></tr><tr><td class="bm-mb-k">MODELO</td><td colspan="2">${clear(record.modelo)}</td><td class="bm-mb-k">SERIE</td><td colspan="2">${clear(record.serie||'N/A')}</td></tr></table>
       <div class="bm-mb-safety">${e(safeText)}</div>
       <table class="bm-mb-table bm-mb-checktable"><colgroup><col style="width:12%"><col style="width:17%"><col style="width:50%"><col style="width:7%"><col style="width:7%"><col style="width:7%"></colgroup><thead><tr><th>PARTE DEL EQUIPO</th><th>ACTIVIDAD</th><th>COMPONENTE / VERIFICACIÓN</th><th>PASÓ</th><th>FALLÓ</th><th>N/A</th></tr></thead><tbody>${rowChecks||'<tr><td colspan="6">La plantilla original no contiene actividades detalladas. Se requiere revisión técnica antes de utilizar este formato.</td></tr>'}</tbody></table>
       <div class="bm-mb-band">MEDICIONES</div><table class="bm-mb-table bm-mb-measures"><tr><th style="width:40%;text-align:left">Elemento</th><th>1er valor</th><th>2do valor</th><th>3er valor</th></tr>${measureRows.join('')||'<tr><td colspan="4">Sin mediciones especificadas en la plantilla original</td></tr>'}</table>
@@ -2311,7 +2311,7 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     const g=id=>extra.querySelector('#'+id);const names=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];let ms=[];
     function paint(){const custom=g('atlasPeriod').value==='custom';g('atlasFirstLabel').style.display=custom?'none':'';g('atlasCustomPeriodLabel').style.display=custom?'':'none';g('atlasMonths').innerHTML=names.map((name,i)=>`<button type="button" data-atlas-month="${i+1}" aria-pressed="${ms.includes(i+1)}" style="border:1px solid #ccd9dc;border-radius:7px;padding:12px 3px;background:${ms.includes(i+1)?'#ffeb00':'#fff'};color:#183b45;cursor:pointer;font-weight:600">${name.slice(0,3).toUpperCase()}</button>`).join('');g('atlasPreview').textContent=ms.length+' mantenimiento(s) al año · '+(ms.slice().sort((a,b)=>a-b).map(m=>names[m-1]).join(', ')||'Sin programación');g('atlasApplyPlan').disabled=!ms.length;}
     function auto(){const p=g('atlasPeriod').value,a=Number(g('atlasFirst').value);if(p!=='custom')ms=a?Array.from({length:12},(_,i)=>i+1).filter(m=>m>=a&&(m-a)%Number(p)===0):[];paint();}g('atlasPeriod').onchange=auto;g('atlasFirst').onchange=auto;g('atlasMonths').onclick=e=>{const m=Number(e.target.closest('[data-atlas-month]')?.dataset.atlasMonth);if(!m)return;ms=ms.includes(m)?ms.filter(x=>x!==m):[...ms,m];g('atlasPeriod').value='custom';paint();};paint();
-    async function changePlan(clear){const ids=new Set(choices().filter(c=>c.checked).map(c=>c.value));const all=g('atlasScope').value==='all';if(!all&&!ids.size){toast('Selecciona equipos en la tabla');return;}const yr=section.querySelector('#bmScheduleYear').value;const cid=bmCurrentClient;const p=g('atlasPeriod').value;const interval=p==='custom'?g('atlasCustomPeriod').value:p;if(!clear&&(!ms.length||(interval&&(!Number.isInteger(Number(interval))||Number(interval)<1||Number(interval)>120)))){toast('Selecciona meses e intervalo válido');return;}if(!confirm((clear?'¿Limpiar todos los estados preventivos del año?':'¿Guardar y reemplazar la programación preventiva?')+' Año '+yr+' · '+(all?'Todos los equipos':ids.size+' equipos seleccionados')+'. Los correctivos e informes se conservan.'))return;const list=await bmEquipments(cid);let n=0;for(const eq of list){if(!all&&!ids.has(eq.id))continue;eq.programacion??={};eq.programacion[yr]??={};const plan=eq.programacion[yr];for(let m=1;m<=12;m++){{const key=m+'-P';if(clear||plan[key]!=='R')delete plan[key];}}if(!clear){eq.periodo=interval?String(interval):'Personalizada';for(const m of ms)if(plan[m+'-P']!=='R')plan[m+'-P']='P';}n++;}if(!await bmSaveEquipments(cid,list)){toast('No se pudo guardar');return;}await bmRenderERPPlanning(yr);toast(n+' equipos actualizados');}
+    async function changePlan(clear){const ids=new Set(choices().filter(c=>c.checked).map(c=>c.value));const all=g('atlasScope').value==='all';if(!all&&!ids.size){toast('Selecciona equipos en la tabla');return;}const yr=section.querySelector('#bmScheduleYear').value;const cid=bmCurrentClient;const p=g('atlasPeriod').value;const interval=p==='custom'?g('atlasCustomPeriod').value:p;if(!clear&&(!ms.length||(interval&&(!Number.isInteger(Number(interval))||Number(interval)<1||Number(interval)>120)))){toast('Selecciona meses e intervalo válido');return;}if(!confirm((clear?'¿Limpiar todos los estados preventivos del año?':'¿Guardar y reemplazar la programación preventiva?')+' Año '+yr+' · '+(all?'Todos los equipos':ids.size+' equipos seleccionados')+'. Los correctivos e informes se conservan.'))return;const list=await bmEquipments(cid);let n=0;for(const eq of list){if(!all&&!ids.has(eq.id))continue;eq.programacion??={};eq.programacion[yr]??={};eq.planManual??={};eq.planManual[yr]=clear||p==="custom";const plan=eq.programacion[yr];for(let m=1;m<=12;m++){{const key=m+'-P';if(clear||plan[key]!=='R')delete plan[key];}}if(!clear){eq.periodo=interval?String(interval):'Personalizada';for(const m of ms)if(plan[m+'-P']!=='R')plan[m+'-P']='P';}n++;}if(!await bmSaveEquipments(cid,list)){toast('No se pudo guardar');return;}await bmRenderERPPlanning(yr);toast(n+' equipos actualizados');}
     g('atlasApplyPlan').onclick=()=>changePlan(false);g('atlasClearPlan').onclick=()=>changePlan(true);
     updateCount();
   }
@@ -2937,6 +2937,95 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
   },true);
 
   // ---------- Preventivos por lote (borradores, ejecución individual y PDF consolidado) ----------
+  const lotClock=(now=new Date())=>({day:[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-'),time:now.toTimeString().slice(0,5),stamp:now.getTime()});
+  function lotNext(eq,year,month){
+    const n=Number(eq.periodo);
+    if(!Number.isInteger(n)||n<1||n>120)return null;
+    const i=Number(month)-1+n;
+    return {year:String(Number(year)+Math.floor(i/12)),month:i%12+1};
+  }
+  function lotDue(eq,year,month){
+    const direct=eq.programacion?.[year]?.[month+'-P'];
+    if(direct)return direct==='P'||direct==='X';
+    if(eq.planManual?.[year])return false;
+    const n=Number(eq.periodo);
+    if(!Number.isInteger(n)||n<1||n>120)return false;
+    const idx=Number(year)*12+Number(month)-1-n;
+    return ['R','P'].includes(eq.programacion?.[Math.floor(idx/12)]?.[idx%12+1+'-P']);
+  }
+  function lotMark(eq,year,month){
+    eq.programacion??={};eq.programacion[year]??={};
+    eq.programacion[year][month+'-P']='R';
+    const next=lotNext(eq,year,month);
+    if(next&&!eq.planManual?.[next.year]){
+      const plan=eq.programacion[next.year]??={};
+      plan[next.month+'-P']??='P';
+    }
+  }
+  function lotSummary(eq){
+    const next=lotNext(eq,bmBatch.year,bmBatch.month);
+    return bmBatchMonths[bmBatch.month-1]+' '+bmBatch.year+(next&&!eq.planManual?.[next.year]?' · Cada '+Number(eq.periodo)+' meses · Próximo ciclo '+bmBatchMonths[next.month-1]+' '+next.year:' · Según cronograma');
+  }
+  let lotFocus=false,lotBusy=false;
+  function lotView(open){
+    lotFocus=open;
+    bmBatchUi.classList.toggle('lotFocus',open);
+    bmBatchUi.querySelector('.bm-batch-body').scrollTop=0;
+    bmBatchUi.querySelector('#lotReturn').hidden=!open;
+    bmBatchUi.querySelector('.bm-batch-head h2').textContent=open?'Equipo '+(bmBatch.entries.findIndex(x=>x.equipmentId===bmBatchSelected)+1)+' de '+bmBatch.entries.length:'Preventivos por lote';
+  }
+  async function lotChoose(id){
+    if(lotBusy)return;
+    if(await bmBatchSyncEditor()===false)return toast('No se pudo guardar el borrador');
+    bmBatchSelected=id;lotFocus=true;bmBatchRender();
+  }
+  function lotSignature(entries,role){
+    const batch=bmBatch,host=bmBatchUi;
+    const sel=new Set([...host.querySelectorAll('.lotPick:checked')].map(x=>x.value));
+    const reports=entries.filter(d=>sel.has(d.equipmentId)&&d.status==='realizado').map(d=>state.reports.find(r=>r.id===d.reportId&&r.batchId===batch.id&&r.clienteId===batch.clientId)).filter(r=>r&&!r[role]);
+    if(!reports.length)return toast('Selecciona reportes realizados sin esta firma');
+    const dialog=document.createElement('dialog');
+    dialog.className='lotDialog';
+    const who=role==='firmaTecnico'?'del técnico':'del cliente';
+    dialog.innerHTML='<h3>Firma '+who+' · '+reports.length+' reportes</h3><p>Solo se firmarán los siguientes servicios realizados. Se conservan las firmas existentes.</p><div class="lotReview"></div><canvas width="720" height="260" aria-label="Firma '+who+'"></canvas><p role="status"></p><button type="button">Limpiar</button> <button type="button">Cancelar</button> <button type="button">Firmar '+reports.length+' reportes</button>';
+    document.body.append(dialog);
+    const review=dialog.querySelector('.lotReview');
+    for(const r of reports){
+      const line=document.createElement('details'),head=document.createElement('summary'),body=document.createElement('p');
+      head.textContent=[r.numero,r.nombreEquipo,r.serie,r.tecnico,r.fecha].join(' · ');
+      body.textContent=[r.trabajo,r.observaciones,...(r.checklistMB?.checks||[]).map(c=>c.text+' — '+c.result)].join('\n');
+      line.append(head,body);review.append(line);
+    }
+    const canvas=dialog.querySelector('canvas'),ctx=canvas.getContext('2d'),[clear,cancel,apply]=dialog.querySelectorAll('button'),msg=dialog.querySelector('[role=status]');
+    ctx.strokeStyle='#102639';ctx.lineWidth=4;ctx.lineCap='round';
+    let pointer=null,ink=false;
+    function pt(e){const rect=canvas.getBoundingClientRect();return [(e.clientX-rect.left)*720/rect.width,(e.clientY-rect.top)*260/rect.height];}
+    canvas.onpointerdown=e=>{if(pointer!==null)return;pointer=e.pointerId;canvas.setPointerCapture(pointer);ctx.beginPath();ctx.moveTo(...pt(e));};
+    canvas.onpointermove=e=>{if(pointer===e.pointerId){ctx.lineTo(...pt(e));ctx.stroke();ink=true;}};
+    canvas.onlostpointercapture=()=>pointer=null;
+    clear.onclick=()=>{ctx.clearRect(0,0,720,260);ink=false;};
+    cancel.onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();
+    apply.onclick=async()=>{
+      if(!ink){msg.textContent='Firma en el recuadro antes de continuar.';return;}
+      if(!confirm('¿Autorizas aplicar tu firma a los '+reports.length+' reportes indicados?'))return;
+      apply.disabled=cancel.disabled=clear.disabled=true;dialog.oncancel=e=>e.preventDefault();
+      const png=canvas.toDataURL(),at=Date.now();let saved=0;
+      try{
+        for(const r of reports){
+          const original=await storeGet('report:'+r.id);
+          if(!original||original[role]||JSON.stringify(original)!==JSON.stringify(r))continue;
+          const change={...r,[role]:png,[role+'Fecha']:at};
+          if(!await storeSet('report:'+r.id,change))break;
+          Object.assign(r,change);saved++;
+        }
+      }finally{
+        dialog.close();renderReportesList();bmBatchRender();
+        const note='Firmados '+saved+' de '+reports.length;
+        if(saved!==reports.length)alert(note+'. Revisa almacenamiento y cambios antes de reintentar.');else toast(note);
+      }
+    };
+    dialog.showModal();
+  }
   const bmBatchMonths=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
   let bmBatch=null,bmBatchSelected='',bmBatchUi=null,bmBatchSourceEquipments=[];
   const bmBatchKey=(cid,year,month)=>`preventivos-lote:${cid}:${year}:${month}`;
@@ -2956,23 +3045,28 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     d.status='pendiente';return d;
   }
   async function bmBatchOpen(){
+    if(bmBatchUi)return;lotFocus=false;bmBatch=null;
     if(!bmCurrentClient){toast('Abre primero un cliente');return;}
     bmBatchSourceEquipments=await bmEquipments(bmCurrentClient);
     if(!bmBatchSourceEquipments.length){toast('Este cliente no tiene equipos');return;}
     bmBatchUi=document.createElement('div');bmBatchUi.className='bm-batch-backdrop';
-    bmBatchUi.innerHTML=`<div class="bm-batch-modal" role="dialog" aria-modal="true" aria-label="Preventivos por lote"><div class="bm-batch-head"><div><h2>Preventivos por lote</h2><small>${bmE(bmGetClient()?.nombre||'Cliente')} · Formularios MB GT-FO-008 V00</small></div><button type="button" data-batch-close="1">✕ Cerrar</button></div><div class="bm-batch-body"><div class="bm-batch-controls"><label>Año<input id="batchYear" type="number" value="${new Date().getFullYear()}" min="2020" max="2100"></label><label>Mes<select id="batchMonth">${bmBatchMonths.map((m,i)=>`<option value="${i+1}" ${i===new Date().getMonth()?'selected':''}>${m}</option>`).join('')}</select></label><label>Equipos<select id="batchMode"><option value="all">Todos los equipos</option><option value="scheduled">Solo programados</option><option value="manual">Selección manual</option></select></label><button type="button" id="batchPrepare">Preparar formularios</button><button type="button" class="secondary" id="batchResume">Abrir lote guardado</button></div><div id="batchManual" hidden><div class="bm-batch-toolbar"><button type="button" class="secondary" id="batchSelectAll">Seleccionar todos</button><button type="button" class="secondary" id="batchSelectNone">Deseleccionar</button></div><div class="bm-batch-list" id="batchManualList"></div></div><div class="bm-batch-hint" id="batchHint">Selecciona el mes y qué equipos deseas revisar. Preparar formularios no marca mantenimientos como realizados.</div><div id="batchContent"></div></div></div>`;
+    bmBatchUi.innerHTML=`<div class="bm-batch-modal" role="dialog" aria-modal="true" aria-label="Preventivos por lote"><div class="bm-batch-head"><button type="button" hidden id="lotReturn">‹ Lote</button><div><h2>Preventivos por lote</h2><small>${bmE(bmGetClient()?.nombre||'Cliente')} · Formularios MB GT-FO-008 V00</small></div><button type="button" data-batch-close="1">✕ Cerrar</button></div><div class="bm-batch-body"><div class="bm-batch-controls"><label>Año<input id="batchYear" type="number" value="${new Date().getFullYear()}" min="2020" max="2100"></label><label>Mes<select id="batchMonth">${bmBatchMonths.map((m,i)=>`<option value="${i+1}" ${i===new Date().getMonth()?'selected':''}>${m}</option>`).join('')}</select></label><label>Equipos<select id="batchMode"><option value="all">Todos los equipos</option><option value="scheduled" selected>Según cronograma</option><option value="manual">Selección manual</option></select></label><button type="button" id="batchPrepare">Preparar formularios</button><button type="button" class="secondary" id="batchResume">Abrir lote guardado</button></div><div id="batchManual" hidden><div class="bm-batch-toolbar"><button type="button" class="secondary" id="batchSelectAll">Seleccionar todos</button><button type="button" class="secondary" id="batchSelectNone">Deseleccionar</button></div><div class="bm-batch-list" id="batchManualList"></div></div><div class="bm-batch-hint" id="batchHint">Selecciona el mes y qué equipos deseas revisar. Preparar formularios no marca mantenimientos como realizados.</div><div id="batchContent"></div></div></div>`;
     document.body.appendChild(bmBatchUi);
     const m=bmBatchUi;
-    m.querySelector('[data-batch-close]').onclick=()=>{m.remove();bmBatchUi=null;};
-    m.addEventListener('click',e=>{if(e.target===m){m.remove();bmBatchUi=null;}});
+    m.querySelector('[data-batch-close]').onclick=async()=>{if(lotBusy||await bmBatchSyncEditor()===false)return toast('Espera al guardado o revisa el almacenamiento');m.remove();bmBatchUi=null;if(bmBatch&&bmTab==='cronograma')await bmRenderERPPlanning(bmBatch.year);};
+    m.querySelector('#lotReturn').onclick=async()=>{if(lotBusy||await bmBatchSyncEditor()===false)return;lotFocus=false;bmBatchRender();};
+
     m.querySelector('#batchMode').onchange=()=>{m.querySelector('#batchManual').hidden=m.querySelector('#batchMode').value!=='manual';bmBatchRenderManual();};
     m.querySelector('#batchSelectAll').onclick=()=>m.querySelectorAll('.batch-choice').forEach(x=>x.checked=true);
     m.querySelector('#batchSelectNone').onclick=()=>m.querySelectorAll('.batch-choice').forEach(x=>x.checked=false);
     m.querySelector('#batchYear').value=document.getElementById('bmScheduleYear')?.value||new Date().getFullYear();
-    m.querySelector('#batchMonth').value=document.getElementById('bmBulkMonth')?.value||String(new Date().getMonth()+1);
+    const chosen=new Set([...document.querySelectorAll('.bm-asset-choice:checked')].map(x=>x.value));
+    const nextMonth=()=>{const year=m.querySelector('#batchYear').value;const pool=bmBatchSourceEquipments.filter(e=>!chosen.size||chosen.has(e.id));const months=bmBatchMonths.map((_,i)=>i+1).filter(n=>pool.some(eq=>lotDue(eq,year,n)));const today=new Date();m.querySelector('#batchMonth').value=String(months.find(n=>Number(year)!==today.getFullYear()||n>=today.getMonth()+1)||months[0]||today.getMonth()+1);};
+    nextMonth();m.querySelector('#batchYear').onchange=nextMonth;
+    if(chosen.size){m.querySelector('#batchMode').value='manual';m.querySelector('#batchManual').hidden=false;}
     m.querySelector('#batchPrepare').onclick=bmBatchPrepare;
     m.querySelector('#batchResume').onclick=bmBatchResume;
-    bmBatchRenderManual();
+    bmBatchRenderManual();m.querySelectorAll('.batch-choice').forEach(x=>x.checked=chosen.has(x.value));
   }
   function bmBatchRenderManual(){
     if(!bmBatchUi)return;
@@ -2987,8 +3081,10 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
   async function bmBatchPrepare(){
     const m=bmBatchUi,year=String(m.querySelector('#batchYear').value),month=Number(m.querySelector('#batchMonth').value),mode=m.querySelector('#batchMode').value;
     if(!/^20\d{2}$/.test(year)||month<1||month>12){toast('Comprueba el año y mes');return;}
-    const selected=mode==='all'?bmBatchSourceEquipments:mode==='scheduled'?bmBatchSourceEquipments.filter(eq=>eq.programacion?.[year]?.[`${month}-P`]==='P'):bmBatchSourceEquipments.filter(eq=>[...m.querySelectorAll('.batch-choice:checked')].some(x=>x.value===eq.id));
+    const selected=mode==='all'?bmBatchSourceEquipments:mode==='scheduled'?bmBatchSourceEquipments.filter(eq=>lotDue(eq,year,month)):bmBatchSourceEquipments.filter(eq=>[...m.querySelectorAll('.batch-choice:checked')].some(x=>x.value===eq.id));
     if(!selected.length){toast(mode==='scheduled'?'No hay preventivos programados en el mes seleccionado':'Selecciona al menos un equipo');return;}
+    if(selected.some(eq=>eq.programacion?.[year]?.[month+'-P']==='R')&&!confirm('Hay equipos ya realizados este mes. ¿Preparar otra visita?'))return;
+    if(selected.some(eq=>!lotDue(eq,year,month))&&!confirm('Hay equipos fuera de programación. ¿Usar el mes elegido como referencia del ciclo para estos equipos?'))return;
     const key=bmBatchKey(bmCurrentClient,year,month),existing=await storeGet(key);
     if(existing?.entries?.length){
       if(!confirm(`Ya existe un lote de ${existing.entries.length} equipos para ${bmBatchMonths[month-1]} ${year}. ¿Reemplazarlo? Los resultados no registrados como reportes se perderán.`))return;
@@ -2999,7 +3095,12 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     if(!await bmBatchSave()){toast('No se pudo guardar el lote; revisa el almacenamiento');return;}
     bmBatchSelected=bmBatch.entries[0].equipmentId;bmBatchRender();
   }
-  async function bmBatchSave(){return bmBatch&&await storeSet(bmBatchKey(bmBatch.clientId,bmBatch.year,bmBatch.month),bmBatch);}
+  let lotQueue=Promise.resolve();
+  function bmBatchSave(){
+    if(!bmBatch)return false;
+    const copy=JSON.parse(JSON.stringify(bmBatch));
+    return lotQueue=lotQueue.catch(()=>false).then(()=>storeSet(bmBatchKey(copy.clientId,copy.year,copy.month),copy)).catch(()=>false);
+  }
   function bmBatchStatus(d){return d.status==='realizado'?'✓ Realizado':d.checks?.length&&d.checks.every(x=>x.result)?'● Revisado':'○ Pendiente';}
   function bmBatchRender(){
     if(!bmBatchUi||!bmBatch)return;
@@ -3008,18 +3109,25 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     const completed=entries.filter(x=>x.status==='realizado').length;
     bmBatchUi.querySelector('#batchHint').textContent=`Lote de ${bmBatchMonths[bmBatch.month-1]} de ${bmBatch.year} · ${entries.length} equipos · ${completed} realizados. Los formularios son independientes.`;
     const content=bmBatchUi.querySelector('#batchContent');
-    content.innerHTML=`<div class="bm-batch-toolbar"><button type="button" id="batchPrintAll">Imprimir todos (incluye borradores)</button><button type="button" id="batchPrintDone" class="secondary">PDF consolidado de realizados (${completed})</button><span style="color:#536f79;font-size:12px">Cada reporte tiene su propio checklist</span></div><div class="bm-batch-layout"><div class="bm-batch-side">${entries.map(d=>{const eq=bmBatchSourceEquipments.find(e=>e.id===d.equipmentId);return `<button class="bm-batch-item ${bmBatchSelected===d.equipmentId?'active':''}" data-batch-choose="${bmE(d.equipmentId)}"><strong>${bmE(eq?.nombre||'Equipo')}</strong><small>${bmE(eq?.serie||'N/A')} · ${bmBatchStatus(d)}</small></button>`;}).join('')}</div><div class="bm-batch-editor" id="batchEditor"></div></div>`;
-    content.querySelectorAll('[data-batch-choose]').forEach(b=>b.onclick=async()=>{await bmBatchSyncEditor();bmBatchSelected=b.dataset.batchChoose;bmBatchRender();});
+    content.innerHTML=`<div class="bm-batch-toolbar"><label><input id="lotAll" type="checkbox"> Todo el lote</label><b id="lotCount"></b><button type="button" id="signTech">Firma técnico</button><button type="button" id="signClient">Firma cliente</button><button type="button" id="batchPrintAll">Imprimir selección (incluye borradores)</button><button type="button" id="batchPrintDone" class="secondary">PDF de realizados seleccionados (${completed})</button><span style="color:#536f79;font-size:12px">Cada reporte tiene su propio checklist</span></div><div class="bm-batch-layout"><div class="bm-batch-side">${entries.map(d=>{const eq=bmBatchSourceEquipments.find(e=>e.id===d.equipmentId),r=state.reports.find(x=>x.id===d.reportId);return `<div class="lotRow"><input class="lotPick" type="checkbox" aria-label="Seleccionar ${bmE(eq.nombre)} ${bmE(eq.serie)}" value="${bmE(d.equipmentId)}" ${d.picked!==false?'checked':''}><button class="bm-batch-item ${bmBatchSelected===d.equipmentId?'active':''}" data-batch-choose="${bmE(d.equipmentId)}"><strong>${bmE(eq?.nombre||'Equipo')}</strong><small>${bmE(eq?.serie||'N/A')} · ${bmBatchStatus(d)} ${r?.firmaTecnico?' · Firma técnica ✓':''}${r?.firmaCliente?' · Firma cliente ✓':''}</small><small>${lotSummary(eq)}</small></button></div>`;}).join('')}</div><div class="bm-batch-editor" id="batchEditor"></div></div>`;
+    const all=content.querySelector('#lotAll'),picks=[...content.querySelectorAll('.lotPick')];
+    const count=()=>{const n=picks.filter(x=>x.checked).length;all.checked=n===entries.length&&n>0;all.indeterminate=n>0&&n<entries.length;content.querySelector('#lotCount').textContent=n+' de '+entries.length+' seleccionados';content.querySelector('#batchPrintDone').textContent='PDF realizados ('+entries.filter((d,i)=>picks[i].checked&&d.status==='realizado').length+')';};
+    const change=()=>{picks.forEach((x,i)=>entries[i].picked=x.checked);count();bmBatchSave();};
+    all.onchange=()=>{picks.forEach(x=>x.checked=all.checked);change();};picks.forEach(x=>x.onchange=change);count();
+    content.querySelector('#signTech').onclick=()=>lotSignature(entries,'firmaTecnico');
+    content.querySelector('#signClient').onclick=()=>lotSignature(entries,'firmaCliente');
+    content.querySelectorAll('[data-batch-choose]').forEach(b=>b.onclick=()=>lotChoose(b.dataset.batchChoose));
     content.querySelector('#batchPrintAll').onclick=async()=>{await bmBatchSyncEditor();await bmBatchPrint(false);};
     content.querySelector('#batchPrintDone').onclick=async()=>{await bmBatchSyncEditor();await bmBatchPrint(true);};
-    bmBatchRenderEditor();
+    lotView(lotFocus);if(lotFocus)bmBatchRenderEditor();
+    else if(bmBatchSelected)content.querySelector('.bm-batch-item.active')?.scrollIntoView({block:'nearest'});
   }
   function bmBatchRenderEditor(){
     const d=bmBatch.entries.find(x=>x.equipmentId===bmBatchSelected),eq=bmBatchSourceEquipments.find(x=>x.id===bmBatchSelected),box=bmBatchUi?.querySelector('#batchEditor');
     if(!box)return;if(!d||!eq){box.innerHTML='Selecciona un equipo';return;}
     const locked=d.status==='realizado';
     const choices=BM_CHECKLIST_TEMPLATES.filter(t=>t.checks?.length).map(t=>`<option value="${bmE(t.sheet)}" ${d.template===t.sheet?'selected':''}>${bmE(t.sheet)} · ${bmE(t.model)}</option>`).join('');
-    box.innerHTML=`<h3 style="margin:0 0 8px">${bmE(eq.nombre)} · ${bmE(eq.modelo)}</h3><p style="font-size:12px;color:#597782">Serie ${bmE(eq.serie||'N/A')} · INVIMA ${bmE(eq.invima||'No registrado')} · ${bmBatchStatus(d)}</p>${locked?`<p class="bm-batch-hint">Reporte guardado: ${bmE(d.reportNumber)}. Los datos del servicio ya están archivados; para correcciones, utiliza el módulo de Reportes.</p>`:''}<div class="bm-batch-fields"><label>Fecha real de inspección<input id="batchDate" type="date" value="${bmE(d.date)}" ${locked?'disabled':''}></label><label>Entrada<input id="batchStartTime" type="time" value="${bmE(d.startTime||'')}" ${locked?'disabled':''}></label><label>Salida<input id="batchEndTime" type="time" value="${bmE(d.endTime||'')}" ${locked?'disabled':''}></label><label>Técnico responsable<input id="batchTech" value="${bmE(d.technician)}" placeholder="Nombre del técnico" ${locked?'disabled':''}></label><label>Plantilla checklist<select id="batchTemplate" ${locked?'disabled':''}><option value="">Seleccionar plantilla</option>${choices}</select></label></div><div class="bm-batch-panel-heading">Lista de chequeo MB · GT-FO-008 V00</div>${d.checks.length&&!locked?`<div class="bm-passall-toolbar"><button type="button" class="bm-passall-btn" id="batchMarkAllPassed">✓ Pasó a todo</button><span class="bm-passall-note">Revisa y corrige las excepciones antes de registrar el preventivo.</span></div>`:''}${d.checks.length?`<table class="bm-batch-check-table"><thead><tr><th>Actividad original</th><th>Resultado</th></tr></thead><tbody>${d.checks.map((x,i)=>`<tr><td>${bmE(x.section?x.section+' · ':'')}${bmE(x.text)}</td><td><select class="batch-result" data-index="${i}" ${locked?'disabled':''}><option value="">Sin evaluar</option>${['PASÓ','FALLÓ','N/A'].map(v=>`<option ${x.result===v?'selected':''} value="${v}">${v}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table>`:'<p class="bm-batch-error">Este equipo necesita una plantilla MB con actividades; no se inventan verificaciones.</p>'}${d.measurements.length?`<div class="bm-batch-panel-heading">Mediciones</div>${d.measurements.map((x,i)=>`<label style="margin-bottom:6px">${bmE(x.label)}<input class="batch-measure" data-index="${i}" value="${bmE(x.value)}" ${locked?'disabled':''}></label>`).join('')}`:''}<label style="margin:9px 0">Trabajo realizado<textarea id="batchWork" rows="2" ${locked?'disabled':''}>${bmE(d.work)}</textarea></label><label style="margin:9px 0">Repuestos o materiales utilizados (opcional)<input id="batchSpareNote" value="${bmE(d.spareNote||'')}" ${locked?'disabled':''}></label><label style="margin:9px 0">Observaciones (opcional)<textarea id="batchObs" rows="2" ${locked?'disabled':''}>${bmE(d.observations)}</textarea></label><div class="bm-batch-panel-heading">Fotografías del equipo (máximo 6, distribución compacta)</div><input type="file" accept="image/*" multiple id="batchPhotos" ${locked?'disabled':''}><div id="batchPhotoList" class="bm-batch-photos"></div><div class="bm-batch-toolbar"><button type="button" id="batchSaveDraft" ${locked?'disabled':''}>Guardar borrador</button><button type="button" id="batchMarkDone" ${locked?'disabled':''}>Guardar como realizado</button></div><p class="bm-batch-error" id="batchError"></p>`;
+    box.innerHTML=`<h3 style="margin:0 0 8px">${bmE(eq.nombre)} · ${bmE(eq.modelo)}</h3><p style="font-size:12px;color:#597782">Serie ${bmE(eq.serie||'N/A')} · INVIMA ${bmE(eq.invima||'No registrado')} · ${bmBatchStatus(d)}</p>${locked?`<p class="bm-batch-hint">Reporte guardado: ${bmE(d.reportNumber)}. Los datos del servicio ya están archivados; para correcciones, utiliza el módulo de Reportes.</p>`:''}<p>${lotSummary(eq)}</p><div class="bm-batch-toolbar"><button type="button" id="lotStart" ${locked||d.startedAt?'disabled':''}>${d.startedAt?'Iniciado · '+bmE(d.startTime):'Iniciar mantenimiento'}</button><button type="button" id="lotNext">Siguiente equipo ›</button></div><div class="bm-batch-fields"><label>Fecha real de inspección<input id="batchDate" type="date" value="${bmE(d.date)}" ${locked?'disabled':''}></label><label>Entrada<input id="batchStartTime" type="time" value="${bmE(d.startTime||'')}" ${locked?'disabled':''}></label><label>Salida automática ${bmE(d.endDate||"")}<input id="batchEndTime" readonly type="time" value="${bmE(d.endTime||'')}" ${locked?'disabled':''}></label><label>Técnico responsable<input id="batchTech" value="${bmE(d.technician)}" placeholder="Nombre del técnico" ${locked?'disabled':''}></label><label>Plantilla checklist<select id="batchTemplate" ${locked?'disabled':''}><option value="">Seleccionar plantilla</option>${choices}</select></label></div><div class="bm-batch-panel-heading">Lista de chequeo MB · GT-FO-008 V00</div>${d.checks.length&&!locked?`<div class="bm-passall-toolbar"><button type="button" class="bm-passall-btn" id="batchMarkAllPassed">✓ Pasó a todo</button><span class="bm-passall-note">Revisa y corrige las excepciones antes de registrar el preventivo.</span></div>`:''}${d.checks.length?`<table class="bm-batch-check-table"><thead><tr><th>Actividad original</th><th>Resultado</th></tr></thead><tbody>${d.checks.map((x,i)=>`<tr><td>${bmE(x.section?x.section+' · ':'')}${bmE(x.text)}</td><td><select class="batch-result" data-index="${i}" ${locked?'disabled':''}><option value="">Sin evaluar</option>${['PASÓ','FALLÓ','N/A'].map(v=>`<option ${x.result===v?'selected':''} value="${v}">${v}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table>`:'<p class="bm-batch-error">Este equipo necesita una plantilla MB con actividades; no se inventan verificaciones.</p>'}${d.measurements.length?`<div class="bm-batch-panel-heading">Mediciones</div>${d.measurements.map((x,i)=>`<label style="margin-bottom:6px">${bmE(x.label)}<input class="batch-measure" data-index="${i}" value="${bmE(x.value)}" ${locked?'disabled':''}></label>`).join('')}`:''}<label style="margin:9px 0">Trabajo realizado<textarea id="batchWork" rows="2" ${locked?'disabled':''}>${bmE(d.work)}</textarea></label><label style="margin:9px 0">Repuestos o materiales utilizados (opcional)<input id="batchSpareNote" value="${bmE(d.spareNote||'')}" ${locked?'disabled':''}></label><label style="margin:9px 0">Observaciones (opcional)<textarea id="batchObs" rows="2" ${locked?'disabled':''}>${bmE(d.observations)}</textarea></label><div class="bm-batch-panel-heading">Fotografías del equipo (máximo 6, distribución compacta)</div><input type="file" accept="image/*" multiple id="batchPhotos" ${locked?'disabled':''}><div id="batchPhotoList" class="bm-batch-photos"></div><div class="bm-batch-toolbar"><button type="button" id="batchSaveDraft" ${locked?'disabled':''}>Guardar borrador</button><button type="button" id="batchMarkDone" ${locked?'disabled':''}>Finalizar y guardar</button></div><p class="bm-batch-error" id="batchError"></p>`;
     box.querySelector('#batchMarkAllPassed')?.addEventListener('click',async()=>{
       const selects=[...box.querySelectorAll('.batch-result')];
       if(!selects.length)return;
@@ -3031,7 +3139,16 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     });
     box.querySelector('#batchTemplate').onchange=async e=>{bmBatchSyncEditor();bmBatchReTemplate(d,e.target.value);await bmBatchSave();bmBatchRender();};
     box.querySelector('#batchSaveDraft').onclick=async()=>{await bmBatchSyncEditor();const ok=await bmBatchSave();toast(ok?'Formulario guardado':'Error al guardar');bmBatchRender();};
-    box.querySelector('#batchMarkDone').onclick=bmBatchComplete;
+    box.querySelector('#lotStart').onclick=async()=>{
+      if(d.startedAt||locked)return;
+      const t=lotClock();d.startedAt=t.stamp;
+      box.querySelector('#batchDate').value=t.day;box.querySelector('#batchStartTime').value=t.time;
+      if(!await bmBatchSyncEditor()){delete d.startedAt;return toast('Error al guardar el inicio');}
+      bmBatchRender();
+    };
+    const idx=bmBatch.entries.indexOf(d),next=bmBatch.entries.slice(idx+1).concat(bmBatch.entries.slice(0,idx)).find(x=>x.picked!==false&&x.status!=='realizado');
+    box.querySelector('#lotNext').disabled=!next;box.querySelector('#lotNext').onclick=()=>lotChoose(next.equipmentId);
+    box.querySelector('#batchMarkDone').onclick=async e=>{if(lotBusy)return;lotBusy=true;const btn=e.currentTarget;btn.disabled=true;box.inert=true;try{await bmBatchComplete();}finally{lotBusy=false;box.inert=false;btn.disabled=false;}};
     box.querySelector('#batchPhotos').onchange=async e=>{
       const files=[...e.target.files];if(files.length+d.photoKeys.length>6){toast('Máximo seis fotografías por equipo');return;}
       for(const file of files){if(!file.type.startsWith('image/'))continue;try{
@@ -3055,28 +3172,34 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     d.work=box.querySelector('#batchWork').value.trim();d.observations=box.querySelector('#batchObs').value.trim();
     box.querySelectorAll('.batch-result').forEach(x=>{d.checks[Number(x.dataset.index)].result=x.value;});
     box.querySelectorAll('.batch-measure').forEach(x=>{d.measurements[Number(x.dataset.index)].value=x.value.trim();});
-    bmBatchSave();
+    return bmBatchSave();
   }
   async function bmBatchComplete(){
-    await bmBatchSyncEditor();
+    if(!await bmBatchSyncEditor())return toast('No se pudo guardar el borrador');
     const d=bmBatch.entries.find(x=>x.equipmentId===bmBatchSelected),eq=bmBatchSourceEquipments.find(x=>x.id===bmBatchSelected);
     const error=bmBatchUi.querySelector('#batchError');
     const fail=(msg)=>{error.textContent=msg;toast(msg);};
     if(!eq)return fail('Equipo no encontrado');
     if(d.status==='realizado')return;
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(d.date))return fail('Registra la fecha real del mantenimiento');
+    if(!d.startedAt&&!(d.date&&d.startTime))return fail('Pulsa Iniciar mantenimiento para registrar la entrada');
+    if(!d.date||!d.startTime)return fail('Revisa fecha y hora de entrada');
+    if(BM_CHECKLIST_TEMPLATES.find(t=>t.sheet===d.template)?.draftReference)return fail('Plantilla pendiente de aprobación técnica');
     if(!d.technician)return fail('Registra el técnico responsable');
     if(!d.work)return fail('Describe el mantenimiento realizado');
     if(!d.checks.length)return fail('Selecciona una plantilla MB con checklist');
     if(d.checks.some(c=>!['PASÓ','FALLÓ','N/A'].includes(c.result)))return fail('Evalúa todas las actividades: Pasó, Falló o N/A');
     if(!confirm(`¿Guardar mantenimiento preventivo REALIZADO de ${eq.nombre}, serie ${eq.serie||'N/A'}? Se creará un reporte técnico y se actualizará el cronograma.`))return;
+
+    const finish=lotClock();
+    if(d.date+'T'+d.startTime>finish.day+'T'+finish.time)return fail('La entrada no puede ser posterior a la salida');
+    d.endDate=finish.day;d.endTime=finish.time;d.finishedAt=finish.stamp;
     const client=bmGetClient();const numero=await nextReportNumber(client,d.date);
     if(!numero)return fail('No fue posible generar el número de reporte');
     const report={id:uid(),clienteId:bmBatch.clientId,equipoId:eq.id,clienteNombre:client?.nombre||'',tipoMantenimiento:'preventivo',fecha:d.date,numero,
       sede:eq.ubicacion||'',estadoEquipo:'operativo',nombreEquipo:eq.nombre,marca:eq.marca||'',modelo:eq.modelo||'',serie:eq.serie||'N/A',
       diagnostico:'',trabajo:d.work,mediciones:{voltajeEntrada:['','',''],poloATierra:['','',''],voltajeFuente:['','','']},
       repuestos:d.spareNote?[{codigo:'',repuesto:d.spareNote,cantidad:''}]:[],observaciones:d.observations,tecnico:d.technician,
-      horaEntrada:d.startTime||'',horaSalida:d.endTime||'',tecnicoTelefono:'',
+      horaEntrada:d.startTime||'',horaSalida:d.endTime||'',tecnicoTelefono:'',fechaSalida:d.endDate,inicioReal:d.startedAt,finReal:d.finishedAt,mesProgramado:bmBatch.month,anioProgramado:bmBatch.year,
       checklistMB:{template:d.template,checks:d.checks,measurements:d.measurements,formCode:'GT-FO-008 V00'},
       firmaTecnico:'',firmaCliente:'',estado:'guardado',photoCount:d.photoKeys.length,createdAt:Date.now(),batchId:bmBatch.id};
     // Save photos under the same storage convention as individual reports.
@@ -3089,13 +3212,14 @@ Técnico: ${r.tecnico||'—'} ${r.tecnicoTelefono? '· '+r.tecnicoTelefono:''}`;
     if(!ok){for(const key of copied)await photoDelete(key);return fail('No se pudo guardar el reporte');}
     state.reports.unshift(report);renderReportesList();
     const list=await bmEquipments(bmBatch.clientId),linked=list.find(x=>x.id===eq.id);
-    if(linked){linked.ultimo=(!linked.ultimo||d.date>=linked.ultimo)?d.date:linked.ultimo;linked.programacion=linked.programacion||{};const yr=d.date.slice(0,4),m=Number(d.date.slice(5,7));linked.programacion[yr]={...(linked.programacion[yr]||{}),[m+'-P']:'R'};const saved=await bmSaveEquipments(bmBatch.clientId,list);if(!saved)toast('Reporte guardado, pero no se pudo actualizar el cronograma');}
-    d.reportId=report.id;d.reportNumber=report.numero;d.status='realizado';await bmBatchSave();bmBatchRender();toast('Preventivo guardado e incorporado al historial');
+    let updated=false;
+    if(linked){linked.ultimo=(!linked.ultimo||d.date>=linked.ultimo)?d.date:linked.ultimo;lotMark(linked,bmBatch.year,bmBatch.month);updated=await bmSaveEquipments(bmBatch.clientId,list);if(updated)Object.assign(eq,linked);}
+    d.reportId=report.id;d.reportNumber=report.numero;d.status='realizado';const batchSaved=await bmBatchSave();lotFocus=false;bmBatchRender();if(!updated||!batchSaved)alert('Reporte guardado. Revisa '+(!updated?'el cronograma ':'')+(!batchSaved?'el lote':'')+' antes de continuar.');else toast('Preventivo guardado · '+d.endTime);
   }
   async function bmBatchPrint(onlyDone){
     if(!bmBatch)return;
-    const entries=bmBatch.entries.filter(x=>!onlyDone||x.status==='realizado');
-    if(!entries.length){toast('Todavía no hay equipos realizados para imprimir');return;}
+    const entries=bmBatch.entries.filter(x=>x.picked!==false&&(!onlyDone||x.status==='realizado'));
+    if(!entries.length){toast('Revisa la selección de equipos para imprimir');return;}
     const client=bmGetClient();
     const docs=[];
     for(const d of entries){
