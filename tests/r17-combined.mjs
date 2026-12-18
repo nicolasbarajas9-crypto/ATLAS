@@ -1,0 +1,10 @@
+import vm from 'node:vm';import fs from 'node:fs';import assert from 'node:assert/strict';
+const code=fs.readFileSync(new URL('../js/aplicacion.js',import.meta.url),'utf8');const ctx=vm.createContext({console,localStorage:{getItem:()=>null}});vm.runInContext(fs.readFileSync(new URL('../js/catalogo-r17.js',import.meta.url),'utf8'),ctx);ctx.window=ctx;
+const whole=code.split('\n'),original=whole.find(x=>x.includes('const BM_HOJAS_ORIGINALES ='));
+let norm=whole.find(x=>x.includes('function bmNorm(v)'));
+const canon=code.slice(code.indexOf('  function bmCanonicalEquipmentType('),code.indexOf('  function bmFindChecklist('));
+const lib=code.slice(code.indexOf('  const bmModelFields='),code.indexOf('  function bmCatalogSaveModel('));
+vm.runInContext('const bmCheckNorm=v=>String(v||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9]+/g," ").trim();\n'+norm+'\n'+canon+'\n'+original+'\n'+lib+'\nthis.catalog=bmModelLibrary()',ctx);
+const a=ctx.catalog;const morita=a.find(x=>/X-550/i.test(x.modelo)&&/MORITA/i.test(x.marca));console.log('combined count',a.length,'morita',{marca:morita.marca,modelo:morita.modelo,invima:morita.invima,invimaAnterior:morita.invimaAnterior,modeloTubo:morita.modeloTubo,conflicts:morita._conflicts});
+assert.equal(morita.invima,'2020EBC-0021516');assert.equal(morita.invimaAnterior,'2010EBC-0005201');assert.equal(morita.modeloTubo,'D-051');
+const prof=a.filter(x=>/PMNG/i.test(x.modelo)&&/NSK/i.test(x.marca));assert.equal(prof.length,1);console.log('Profijet',prof.map(x=>({marca:x.marca,modelo:x.modelo,invima:x.invima,conflicts:x._conflicts})));
