@@ -1,0 +1,18 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const src=fs.readFileSync(new URL('../js/aplicacion.js',import.meta.url),'utf8');
+const ctx=vm.createContext({});
+vm.runInContext(src.slice(src.indexOf('  const lotClock='),src.indexOf('  function lotSummary'))+';this.clock=lotClock;',ctx);
+const eq={periodo:'6',programacion:{2026:{'4-P':'P','4-C':'X'}}};
+assert(ctx.lotDue(eq,'2026',4));assert(ctx.lotDue(eq,2026,10));
+ctx.lotMark(eq,2026,4);
+assert.equal(eq.programacion[2026]['4-P'],'R');assert.equal(eq.programacion[2026]['4-C'],'X');
+assert.equal(eq.programacion[2026]['10-P'],'P');assert(!ctx.lotDue(eq,2026,4));
+ctx.lotMark(eq,2026,10);assert.equal(eq.programacion[2027]['4-P'],'P');
+ctx.lotMark(eq,2026,4);assert.equal(eq.programacion[2026]['10-P'],'R');
+assert.equal(ctx.lotNext({periodo:'Personalizada'},2026,4),null);
+assert.equal(ctx.clock(new Date(2026,3,15,7,5)).time,'07:05');
+assert.equal(ctx.clock(new Date(2026,3,15,7,5)).day,'2026-04-15');
+assert(src.includes('class="lotPick"'));assert(src.includes('lotDue(eq,year,month)):'));
+console.log('OK calendario, correctivos, selección y reloj local');
