@@ -34,14 +34,14 @@
     const key=view?.id.slice(5);
     const active=key?document.querySelector('#sideNav .tab[data-view="'+key+'"]'):document.querySelector('#sideNav .tab.active[data-view]');
     if(!active)return;
-    let title=active.querySelector('.nav-label')?.textContent.trim()||active.dataset.view;
+    let title=active.dataset.view==='inicio'?'Panel de control':(active.querySelector('.nav-label')?.textContent.trim()||active.dataset.view);
     if(active.dataset.view==='clientes'){
       const ficha=document.getElementById('bmFicha');
       if(ficha&&!ficha.hidden&&getComputedStyle(ficha).display!=='none'){
         title=ficha.querySelector('.bm-tab.active')?.textContent.trim()||title;
       }
     }
-    const descriptions={reportes:'Consulta, busca y administra tus reportes técnicos.',nuevo:'Registra un nuevo servicio técnico.',clientes:'Administra clientes, equipos y documentos.',invima:'Consulta los registros sanitarios.',usuarios:'Administra los usuarios del sistema.'};
+    const descriptions={marquillas:'Elige los equipos que requieren identificación.',inicio:new Intl.DateTimeFormat('es-CO',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'America/Bogota'}).format(new Date()),visitas:'Agenda de servicios y visitas por técnico.',solicitudes:'Listas para cotizar sin valores económicos.',reportes:'Consulta, busca y administra tus reportes técnicos.',nuevo:'Registra un nuevo servicio técnico.',clientes:'Administra clientes, equipos y documentos.',invima:'Consulta los registros sanitarios.',usuarios:'Administra los usuarios del sistema.'};
     const subtitle=document.getElementById('pageSubtitle');const description=title==='Reportes'&&active.dataset.view==='reportes'?descriptions.reportes:active.dataset.view==='clientes'&&title!=='Clientes'?'Consulta y administra '+title.toLowerCase()+'.':descriptions[active.dataset.view]||'';
     if(subtitle&&subtitle.textContent!==description)subtitle.textContent=description;
     for(const id of ['pageHeading','pageSection']){

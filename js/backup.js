@@ -2,7 +2,7 @@
 (()=>{
 const $=id=>document.getElementById(id), specs=[['biomindPhotosDB','photos',false],['biomind-excel-originales','files',false],['atlas-invima-docs-v1','docs',true]];
 const status=t=>$('atlasBackupStatus').textContent=t;
-const allowed=k=>(k.startsWith('biomind:')&&!['biomind:users','biomind:session','biomind:backup-last'].includes(k))||k==='bm-catalog-models-v1';
+const allowed=k=>k==='agendaMB173'||(k.startsWith('biomind:')&&!['biomind:users','biomind:session','biomind:backup-last'].includes(k))||k==='bm-catalog-models-v1';
 const admin=()=>{try{return JSON.parse(bioSessionStore.getItem(SESSION_KEY)||'null')?.role==='Administrador'}catch{return false}};
 const b64=a=>{let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)};
 const un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));

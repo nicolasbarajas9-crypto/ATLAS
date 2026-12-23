@@ -1,0 +1,36 @@
+@media screen {
+ :root{--atlas-ocean:#005EB8;--atlas-ocean-active:#004587}
+ #sideNav,#view-reportes .bm-dash-intro,#dashboardStats .stat::before{background:var(--atlas-ocean)!important}
+ @media(min-width:701px){.shell .workspace{background:var(--atlas-ocean)!important}}
+ #sideNav .side-heading,#sideNav .side-extra,#sideNav .side-extra small,#sideNav .tab,#view-reportes .bm-dash-kicker{color:#fff!important}
+ #sideNav .side-heading-dot{background:#cce9ff;box-shadow:none}
+ #sideNav .tab{background:transparent!important;border-color:#ffffff38!important}
+ #sideNav .tab:hover{background:#ffffff1f!important}
+ #sideNav .tab.active{background:var(--atlas-ocean-active)!important;border-color:#ffffff80!important;box-shadow:inset 3px 0 #fff}
+ body .shell > header.topbar #btnLogout,#btnLogin,.shell .home-primary,.shell .btn-primary,.shell .mini-btn.primary,.va button.vaMain,.shell .bm-btn.primary{
+   background:var(--atlas-ocean)!important;color:white!important;border-color:var(--atlas-ocean)!important;box-shadow:none!important
+ }
+ body .shell > header.topbar #btnLogout:hover,#btnLogin:hover,.shell .home-primary:hover,.shell .btn-primary:hover,.shell .mini-btn.primary:hover,.va button.vaMain:hover,.shell .bm-btn.primary:hover{background:var(--atlas-ocean-active)!important}
+ #view-inicio .home-hero{background:#e4f2ff;border-color:#bddaf5}
+ #view-inicio :is(.home-kicker,.home-link,.home-icon),#visitStats button b,#atlasNoticePanel button b,#view-reportes .bm-dash-text-button{color:var(--atlas-ocean)}
+ #view-inicio .home-ring{background:conic-gradient(var(--atlas-ocean) var(--progress),#e0e8ec 0)}
+ #view-inicio .home-dot.done{background:var(--atlas-ocean)}
+ #view-reportes .bm-dash-main-action{background:#dfedff;border-color:#dfedff;color:#063766}
+ #view-inicio .home-metrics button:hover,#view-inicio .home-agenda-row:hover,#visitStats button:hover{background:#eef6ff;border-color:#9fc9ef}
+}
+
+@media screen {
+ #sideNav #tabLabels[hidden],.tech174 #bmImportSparza,.tech174 [data-bm-action="import-original-values"]{display:none!important}
+ .atlas-write{margin:4px 0 12px;display:flex;gap:8px;flex-wrap:wrap}
+ .atlas-write button,.atlas-edit button{border:1px solid #bddaf5;color:#005eb8;background:white;font:600 14px system-ui;padding:9px 12px;border-radius:9px;min-height:42px;cursor:pointer}
+ .atlas-edit{background:white;border:0;border-radius:16px;margin:auto;padding:20px;width:min(520px,93vw);box-sizing:border-box;color:#11314c;max-height:90dvh}
+ .atlas-edit::backdrop{background:#08203980}
+ .atlas-edit textarea{box-sizing:border-box;width:100%;margin:14px 0;font:16px/1.45 system-ui;padding:10px;border:1px solid #aabfcf;border-radius:8px}
+ .atlas-edit .apply,#atlasTerms button:first-of-type{background:#005eb8!important;color:white}
+ #labelRows .label-row{border-bottom:1px solid #dde8f4}
+ #labelRows input[type=checkbox]{display:inline-block;width:20px;min-height:20px;vertical-align:middle;accent-color:#005eb8}
+ #view-marquillas button:disabled{opacity:.5}
+}
+@media screen {
+ .tech174 :is([data-bm-edit],[data-bm-delete],[data-bm-action^="upload-original"],[data-bm-action="new-equipment"],[data-erp-action="new-sheet"],[data-erp-action="save-model"]){display:none!important}
+}
